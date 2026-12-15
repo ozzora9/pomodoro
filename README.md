@@ -26,7 +26,7 @@ A simple and elegant Pomodoro Timer built with **Joy UI**, **react-timer-hook**,
 
 | 항목 / Item | 내용 / Value |
 | --- | --- |
-| 배포 주소 / Live URL | _(Vercel 배포 후 기입 / to be filled after first deploy)_ |
+| 배포 주소 / Live URL | <https://pomodoro-ps5j.vercel.app> |
 | 저장소 / Repository | <https://github.com/ozzora9/pomodoro> |
 | 원본 / Upstream | <https://github.com/kamlendras/pomodoro> |
 | 라이선스 / License | MIT (원본과 동일 / same as upstream) |
@@ -100,7 +100,7 @@ Contributions are welcome!
 
 | 차수 | 날짜 | 버전 | 주요 변경 | 배포 | 받은 피드백 |
 | --- | --- | --- | --- | --- | --- |
-| 1차 | 2026-12-15 | v1.0 | 원본 포크 · 피드백 이슈 템플릿 · GitHub Actions CI · 앱 하단 피드백 링크 | Vercel (예정) | – |
+| 1차 | 2026-12-15 | v1.0 | 원본 포크 · 피드백 이슈 템플릿 · GitHub Actions CI · 앱 하단 피드백 링크 | [pomodoro-ps5j.vercel.app](https://pomodoro-ps5j.vercel.app) | – |
 | 2차 | | v1.1 | | | |
 | 3차 | | v1.2 | | | |
 | 4차 | | v1.3 | | | |
