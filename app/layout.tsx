@@ -5,6 +5,7 @@ import '@fontsource/inter';
 import { CssVarsProvider } from "@mui/joy/styles";
 import CssBaseline from "@mui/joy/CssBaseline";
 import Header from "./components/header";
+import FooterFeedback from "./components/FooterFeedback";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,6 +34,7 @@ export default function RootLayout({
           <CssBaseline />
           <Header />
           {children}
+          <FooterFeedback />
         </CssVarsProvider>
       </body>
     </html>
