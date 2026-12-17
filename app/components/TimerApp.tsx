@@ -10,6 +10,7 @@ import Typography from "@mui/joy/Typography";
 import ToggleButtonGroup from "@mui/joy/ToggleButtonGroup";
 import { useTimer } from "react-timer-hook";
 import { ModeKey, useSettings } from "../providers/SettingsProvider";
+import { playAlarmTone, showTimerNotification, unlockAudio } from "../lib/alarm";
 
 const MODE_META: Record<
   ModeKey,
@@ -74,6 +75,20 @@ export default function TimerApp() {
 
   onExpireRef.current = () => {
     setHasStarted(false);
+
+    if (settings.soundOn) {
+      void playAlarmTone(settings.volume);
+    }
+
+    if (settings.notifyOn) {
+      const isFocus = mode === "pomodoro";
+      showTimerNotification(
+        isFocus ? "집중 시간이 끝났어요" : "휴식 시간이 끝났어요",
+        isFocus
+          ? `${minutes}분 집중을 마쳤어요. 잠깐 쉬어가세요.`
+          : `${minutes}분 휴식이 끝났어요. 다시 시작해 볼까요?`,
+      );
+    }
   };
 
   const selectMode = (nextMode: ModeKey | null) => {
@@ -87,6 +102,8 @@ export default function TimerApp() {
       pause();
       return;
     }
+    // 브라우저는 사용자 클릭 안에서만 소리를 허용하므로 시작할 때 오디오를 미리 열어 둔다.
+    void unlockAudio();
     if (hasStarted && remainingSafe > 0) {
       resume();
       return;
