@@ -1,25 +1,25 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import '@fontsource/inter';
-import { CssVarsProvider } from "@mui/joy/styles";
-import CssBaseline from "@mui/joy/CssBaseline";
 import Header from "./components/header";
 import FooterFeedback from "./components/FooterFeedback";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import AppTheme from "./providers/AppTheme";
+import { SettingsProvider } from "./providers/SettingsProvider";
 
 export const metadata: Metadata = {
-  title: "Pomodoro",
-  description: "Pomodoro Timer",
+  title: "뽀모도로 타이머",
+  description:
+    "25분 집중과 5분 휴식으로 공부 리듬을 만드는 뽀모도로 타이머. 타이머 길이와 기록은 브라우저에만 저장됩니다.",
+  applicationName: "뽀모도로 타이머",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
+  ],
 };
 
 export default function RootLayout({
@@ -28,14 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-    <body >
-        <CssVarsProvider disableTransitionOnChange defaultMode="dark">
-          <CssBaseline />
-          <Header />
-          {children}
-          <FooterFeedback />
-        </CssVarsProvider>
+    <html lang="ko" suppressHydrationWarning>
+      <body>
+        <AppTheme>
+          <SettingsProvider>
+            <Header />
+            {children}
+            <FooterFeedback />
+          </SettingsProvider>
+        </AppTheme>
       </body>
     </html>
   );
