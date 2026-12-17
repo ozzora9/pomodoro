@@ -1,0 +1,219 @@
+"use client";
+
+import * as React from "react";
+import Box from "@mui/joy/Box";
+import Button from "@mui/joy/Button";
+import LinearProgress from "@mui/joy/LinearProgress";
+import Sheet from "@mui/joy/Sheet";
+import Stack from "@mui/joy/Stack";
+import Typography from "@mui/joy/Typography";
+import ToggleButtonGroup from "@mui/joy/ToggleButtonGroup";
+import { useTimer } from "react-timer-hook";
+import { ModeKey, useSettings } from "../providers/SettingsProvider";
+
+const MODE_META: Record<
+  ModeKey,
+  { label: string; caption: string; color: "danger" | "success" | "primary" }
+> = {
+  pomodoro: { label: "뽀모도로", caption: "집중", color: "danger" },
+  short: { label: "짧은 휴식", caption: "휴식", color: "success" },
+  long: { label: "긴 휴식", caption: "휴식", color: "primary" },
+};
+
+const MODE_ORDER: ModeKey[] = ["pomodoro", "short", "long"];
+
+function pad(n: number): string {
+  return String(Math.max(0, n)).padStart(2, "0");
+}
+
+function makeExpiry(minutes: number): Date {
+  const time = new Date();
+  time.setSeconds(time.getSeconds() + minutes * 60);
+  return time;
+}
+
+export default function TimerApp() {
+  const { settings, ready } = useSettings();
+  const [mode, setMode] = React.useState<ModeKey>("pomodoro");
+  const [hasStarted, setHasStarted] = React.useState(false);
+  const [expiryTimestamp, setExpiryTimestamp] = React.useState<Date>(() =>
+    makeExpiry(25),
+  );
+
+  const minutes = settings.durations[mode];
+  const plannedSeconds = minutes * 60;
+
+  const onExpireRef = React.useRef<() => void>(() => {});
+  const timer = useTimer({
+    expiryTimestamp,
+    autoStart: false,
+    interval: 200,
+    onExpire: () => onExpireRef.current(),
+  });
+
+  const { totalSeconds: remaining, isRunning, pause, resume, restart } = timer;
+  const remainingSafe = Math.max(0, remaining);
+
+  const resetTo = React.useCallback(
+    (nextMode: ModeKey, autoStart = false) => {
+      const next = makeExpiry(settings.durations[nextMode]);
+      setExpiryTimestamp(next);
+      restart(next, autoStart);
+      setHasStarted(autoStart);
+    },
+    [restart, settings.durations],
+  );
+
+  // 저장된 설정을 읽은 뒤, 그리고 타이머 길이가 바뀔 때 현재 모드 길이로 맞춘다.
+  React.useEffect(() => {
+    if (!ready) return;
+    resetTo(mode, false);
+    // mode는 사용자가 바꿀 때 selectMode에서 직접 처리한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, minutes]);
+
+  onExpireRef.current = () => {
+    setHasStarted(false);
+  };
+
+  const selectMode = (nextMode: ModeKey | null) => {
+    if (!nextMode || nextMode === mode) return;
+    setMode(nextMode);
+    resetTo(nextMode, false);
+  };
+
+  const primaryAction = () => {
+    if (isRunning) {
+      pause();
+      return;
+    }
+    if (hasStarted && remainingSafe > 0) {
+      resume();
+      return;
+    }
+    resetTo(mode, true);
+  };
+
+  const primaryLabel = isRunning
+    ? "일시정지"
+    : hasStarted && remainingSafe > 0
+      ? "계속"
+      : "시작";
+
+  const statusText = isRunning
+    ? mode === "pomodoro"
+      ? "집중하는 중"
+      : "쉬는 중"
+    : remainingSafe === 0
+      ? "한 세션을 마쳤어요"
+      : hasStarted
+        ? "일시정지됨"
+        : "준비됨";
+
+  const elapsed = plannedSeconds > 0 ? plannedSeconds - remainingSafe : 0;
+  const progress = plannedSeconds > 0 ? (elapsed / plannedSeconds) * 100 : 0;
+
+  return (
+    <Sheet
+      variant="outlined"
+      sx={{
+        width: "100%",
+        maxWidth: 560,
+        mx: "auto",
+        p: { xs: 2.5, sm: 4 },
+        borderRadius: { xs: "20px", sm: "24px" },
+        boxShadow: "sm",
+      }}
+    >
+      <Stack spacing={{ xs: 2.5, sm: 3 }}>
+        <ToggleButtonGroup
+          value={mode}
+          onChange={(_event, value) => selectMode(value as ModeKey | null)}
+          size="lg"
+          spacing={1}
+          sx={{ width: "100%" }}
+        >
+          {MODE_ORDER.map((key) => (
+            <Button
+              key={key}
+              value={key}
+              variant={mode === key ? "solid" : "plain"}
+              color={mode === key ? MODE_META[key].color : "neutral"}
+              sx={{
+                flex: 1,
+                minHeight: 48,
+                flexDirection: "column",
+                gap: 0.25,
+                py: 1,
+              }}
+            >
+              <Typography level="title-sm">{MODE_META[key].label}</Typography>
+              <Typography level="body-xs" sx={{ opacity: 0.75 }}>
+                {settings.durations[key]}분
+              </Typography>
+            </Button>
+          ))}
+        </ToggleButtonGroup>
+
+        <Box sx={{ textAlign: "center" }}>
+          <Typography
+            level="body-sm"
+            sx={{ color: "text.tertiary", mb: 0.5 }}
+          >
+            {MODE_META[mode].label} · {minutes}분
+          </Typography>
+          <Typography
+            level="h1"
+            aria-live="polite"
+            sx={{
+              fontSize: { xs: "4.5rem", sm: "6rem" },
+              lineHeight: 1,
+              fontWeight: 700,
+              fontVariantNumeric: "tabular-nums",
+              letterSpacing: "-0.02em",
+            }}
+          >
+            {pad(Math.floor(remainingSafe / 60))}:{pad(remainingSafe % 60)}
+          </Typography>
+          <Typography
+            level="body-md"
+            sx={{ mt: 1, color: "text.secondary", minHeight: "1.5em" }}
+          >
+            {statusText}
+          </Typography>
+        </Box>
+
+        <LinearProgress
+          determinate
+          value={progress}
+          color={MODE_META[mode].color}
+          sx={{ height: 8, borderRadius: 4 }}
+        />
+
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1.5}
+          sx={{ width: "100%" }}
+        >
+          <Button
+            onClick={primaryAction}
+            size="lg"
+            color={isRunning ? "neutral" : MODE_META[mode].color}
+            sx={{ minHeight: 52, fontSize: "1.05rem", flex: 1 }}
+          >
+            {primaryLabel}
+          </Button>
+          <Button
+            onClick={() => resetTo(mode, false)}
+            size="lg"
+            variant="outlined"
+            color="neutral"
+            sx={{ minHeight: 52, fontSize: "1.05rem", flex: { sm: 0.5 } }}
+          >
+            초기화
+          </Button>
+        </Stack>
+      </Stack>
+    </Sheet>
+  );
+}

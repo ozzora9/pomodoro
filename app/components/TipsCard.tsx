@@ -1,0 +1,53 @@
+import Box from "@mui/joy/Box";
+import Card from "@mui/joy/Card";
+import CardContent from "@mui/joy/CardContent";
+import Grid from "@mui/joy/Grid";
+import Typography from "@mui/joy/Typography";
+
+const TIPS = [
+  {
+    title: "1. 모드 고르기",
+    body: "집중 25분, 짧은 휴식 5분, 긴 휴식 10분 중에서 고릅니다. 설정(⚙)에서 길이를 바꿀 수 있어요.",
+  },
+  {
+    title: "2. 시작 누르기",
+    body: "시작을 누르면 남은 시간이 줄어들고, 진행 막대로 얼마나 남았는지 보여요. 일시정지·계속으로 멈출 수 있습니다.",
+  },
+  {
+    title: "3. 휴식으로 넘어가기",
+    body: "한 세션이 끝나면 짧은 휴식으로 리듬을 이어가세요. 4번 집중하면 긴 휴식을 권합니다.",
+  },
+];
+
+export default function TipsCard() {
+  return (
+    <Box sx={{ width: "100%", maxWidth: 960 }}>
+      <Grid container spacing={{ xs: 1.5, sm: 2 }}>
+        {TIPS.map((tip) => (
+          <Grid key={tip.title} xs={12} sm={4}>
+            <Card
+              variant="soft"
+              color="neutral"
+              sx={{ height: "100%", p: { xs: 2, sm: 2.5 } }}
+            >
+              <CardContent>
+                <Typography level="title-sm" sx={{ mb: 0.5 }}>
+                  {tip.title}
+                </Typography>
+                <Typography level="body-sm" sx={{ color: "text.secondary" }}>
+                  {tip.body}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+      <Typography
+        level="body-xs"
+        sx={{ mt: 2, textAlign: "center", color: "text.tertiary" }}
+      >
+        설정과 기록은 이 브라우저에만 저장됩니다. 로그인 없이 바로 쓸 수 있어요.
+      </Typography>
+    </Box>
+  );
+}

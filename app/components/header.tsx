@@ -1,60 +1,47 @@
 "use client";
+
 import * as React from "react";
 import Box from "@mui/joy/Box";
-import Stack from "@mui/joy/Stack";
-import ColorSchemeToggle from "./ColorSchemeToggle";
-import Link from "next/link";
 import Button from "@mui/joy/Button";
+import Stack from "@mui/joy/Stack";
 import Typography from "@mui/joy/Typography";
-import Modal from "./modal";
+import Link from "next/link";
+import ColorSchemeToggle from "./ColorSchemeToggle";
+import SettingsModal from "./SettingsModal";
 
 export default function Header() {
-  const [selectedItemIndex, setSelectedItemIndex] = React.useState(0);
-
-  const handleItemClick = (index: number) => {
-    setSelectedItemIndex(index);
-  };
-
-  const [showCustomTheme, setShowCustomTheme] = React.useState(true);
-  const [open, setOpen] = React.useState(false);
   return (
     <Box
+      component="header"
       sx={{
         display: "flex",
-        flexGrow: 1,
+        alignItems: "center",
         justifyContent: "space-between",
-        zIndex: 1000,
+        gap: 1,
+        px: { xs: 2, sm: 3 },
+        py: { xs: 1.5, sm: 2 },
       }}
     >
-      <Stack
-        direction="row"
-        justifyContent="center"
-        alignItems="center"
-        spacing={0}
+      <Typography
+        level="title-lg"
+        sx={{ fontWeight: 700, whiteSpace: "nowrap" }}
       >
-        <Typography level="h1" sx={{ p: 1 }}>
-          Tomato Timer
-        </Typography>
-      </Stack>
+        🍅 뽀모도로
+      </Typography>
 
-      <Box
-        style={{ position: "fixed", right: 20, top: 10 }}
-        sx={{
-          display: "flex",
-          flexDirection: "row",
-          gap: 1.5,
-          alignItems: "center",
-          zIndex: 1000,
-        }}
-      >
-        <ColorSchemeToggle />
-        <Modal />
-        <Link href="/login">
-          <Button variant="solid" size="lg">
-            Log In
-          </Button>
-        </Link>
-      </Box>
+      <Stack direction="row" spacing={{ xs: 0.75, sm: 1.25 }} alignItems="center">
+        <ColorSchemeToggle size="md" />
+        <SettingsModal />
+        <Button
+          component={Link}
+          href="/login"
+          variant="solid"
+          size="md"
+          sx={{ minHeight: 40 }}
+        >
+          로그인
+        </Button>
+      </Stack>
     </Box>
   );
 }
