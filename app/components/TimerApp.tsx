@@ -10,6 +10,7 @@ import Typography from "@mui/joy/Typography";
 import ToggleButtonGroup from "@mui/joy/ToggleButtonGroup";
 import { useTimer } from "react-timer-hook";
 import { ModeKey, useSettings } from "../providers/SettingsProvider";
+import { useStats } from "../providers/StatsProvider";
 import { playAlarmTone, showTimerNotification, unlockAudio } from "../lib/alarm";
 
 const MODE_META: Record<
@@ -35,6 +36,7 @@ function makeExpiry(minutes: number): Date {
 
 export default function TimerApp() {
   const { settings, ready } = useSettings();
+  const { completedToday, increment } = useStats();
   const [mode, setMode] = React.useState<ModeKey>("pomodoro");
   const [hasStarted, setHasStarted] = React.useState(false);
   const [expiryTimestamp, setExpiryTimestamp] = React.useState<Date>(() =>
@@ -75,6 +77,11 @@ export default function TimerApp() {
 
   onExpireRef.current = () => {
     setHasStarted(false);
+
+    // 뽀모도로(집중) 세션을 끝냈을 때만 오늘 기록을 올린다.
+    if (mode === "pomodoro") {
+      increment();
+    }
 
     if (settings.soundOn) {
       void playAlarmTone(settings.volume);
@@ -130,6 +137,61 @@ export default function TimerApp() {
   const elapsed = plannedSeconds > 0 ? plannedSeconds - remainingSafe : 0;
   const progress = plannedSeconds > 0 ? (elapsed / plannedSeconds) * 100 : 0;
 
+  // 키보드 단축키: 글자를 입력하는 중이거나 조합키를 누른 경우는 건너뛴다.
+  const shortcuts = React.useRef({ primaryAction, resetTo, selectMode, mode });
+  shortcuts.current = { primaryAction, resetTo, selectMode, mode };
+
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName.toLowerCase();
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          tag === "button" ||
+          tag === "a" ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+
+      const handlers = shortcuts.current;
+
+      if (event.code === "Space") {
+        event.preventDefault();
+        handlers.primaryAction();
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === "r") {
+        event.preventDefault();
+        handlers.resetTo(handlers.mode, false);
+        return;
+      }
+      if (key === "1") {
+        handlers.selectMode("pomodoro");
+        return;
+      }
+      if (key === "2") {
+        handlers.selectMode("short");
+        return;
+      }
+      if (key === "3") {
+        handlers.selectMode("long");
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <Sheet
       variant="outlined"
@@ -143,6 +205,45 @@ export default function TimerApp() {
       }}
     >
       <Stack spacing={{ xs: 2.5, sm: 3 }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+            minHeight: 24,
+          }}
+        >
+          <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
+            오늘 완료 {completedToday}개
+          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }} aria-hidden>
+            {[0, 1, 2, 3].map((index) => {
+              const filled =
+                completedToday > 0 && completedToday % 4 === 0
+                  ? true
+                  : index < completedToday % 4;
+              const isLongBreakSlot = index === 3;
+              return (
+                <Box
+                  key={index}
+                  sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    bg: filled
+                      ? isLongBreakSlot
+                        ? "primary.500"
+                        : "danger.500"
+                      : "neutral.300",
+                    opacity: filled ? 1 : 0.55,
+                  }}
+                />
+              );
+            })}
+          </Box>
+        </Box>
+
         <ToggleButtonGroup
           value={mode}
           onChange={(_event, value) => selectMode(value as ModeKey | null)}

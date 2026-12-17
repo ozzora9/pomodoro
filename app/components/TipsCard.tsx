@@ -15,7 +15,11 @@ const TIPS = [
   },
   {
     title: "3. 휴식으로 넘어가기",
-    body: "한 세션이 끝나면 짧은 휴식으로 리듬을 이어가세요. 4번 집중하면 긴 휴식을 권합니다.",
+    body: "한 세션이 끝나면 짧은 휴식으로 리듬을 이어가세요. 오늘 4개를 채우면 긴 휴식을 권합니다.",
+  },
+  {
+    title: "4. 키보드로 조작하기",
+    body: "Space 시작·일시정지, R 초기화, 1·2·3 모드 전환. 목표를 입력하는 중에는 단축키가 동작하지 않습니다.",
   },
 ];
 
@@ -24,7 +28,7 @@ export default function TipsCard() {
     <Box sx={{ width: "100%", maxWidth: 960 }}>
       <Grid container spacing={{ xs: 1.5, sm: 2 }}>
         {TIPS.map((tip) => (
-          <Grid key={tip.title} xs={12} sm={4}>
+          <Grid key={tip.title} xs={12} sm={6}>
             <Card
               variant="soft"
               color="neutral"
