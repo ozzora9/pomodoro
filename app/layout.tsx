@@ -4,6 +4,7 @@ import Header from "./components/header";
 import FooterFeedback from "./components/FooterFeedback";
 import AppTheme from "./providers/AppTheme";
 import { SettingsProvider } from "./providers/SettingsProvider";
+import { StatsProvider } from "./providers/StatsProvider";
 
 export const metadata: Metadata = {
   title: "뽀모도로 타이머",
@@ -32,9 +33,11 @@ export default function RootLayout({
       <body>
         <AppTheme>
           <SettingsProvider>
-            <Header />
-            {children}
-            <FooterFeedback />
+            <StatsProvider>
+              <Header />
+              {children}
+              <FooterFeedback />
+            </StatsProvider>
           </SettingsProvider>
         </AppTheme>
       </body>
