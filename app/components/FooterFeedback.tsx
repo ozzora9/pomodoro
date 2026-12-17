@@ -39,7 +39,7 @@ export default function FooterFeedback() {
         💬 피드백 남기기 (GitHub Issues)
       </Typography>
       <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
-        v1.4 · 오픈소스 운영 과제 배포본
+        v1.5 · 오픈소스 운영 과제 배포본
       </Typography>
     </Box>
   );
