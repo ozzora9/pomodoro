@@ -265,8 +265,10 @@ export default function TimerApp() {
                 py: 1,
               }}
             >
-              <Typography level="title-sm">{MODE_META[key].label}</Typography>
-              <Typography level="body-xs" sx={{ opacity: 0.75 }}>
+              <Typography level="title-sm" textColor="inherit">
+                {MODE_META[key].label}
+              </Typography>
+              <Typography level="body-xs" textColor="inherit" sx={{ opacity: 0.75 }}>
                 {settings.durations[key]}분
               </Typography>
             </Button>
