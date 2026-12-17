@@ -10,12 +10,14 @@ export type Settings = {
   durations: Durations;
   soundOn: boolean;
   volume: number;
+  notifyOn: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   durations: { pomodoro: 25, short: 5, long: 10 },
   soundOn: true,
   volume: 0.7,
+  notifyOn: true,
 };
 
 export const MIN_MINUTES = 1;
@@ -34,6 +36,7 @@ type SettingsContextValue = {
   setDuration: (mode: ModeKey, minutes: number) => void;
   setSoundOn: (on: boolean) => void;
   setVolume: (volume: number) => void;
+  setNotifyOn: (on: boolean) => void;
   resetSettings: () => void;
 };
 
@@ -57,6 +60,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             short: clampMinutes(Number(parsed.durations?.short)),
             long: clampMinutes(Number(parsed.durations?.long)),
           },
+          soundOn: parsed.soundOn ?? DEFAULT_SETTINGS.soundOn,
+          volume:
+            typeof parsed.volume === "number"
+              ? Math.min(1, Math.max(0, parsed.volume))
+              : DEFAULT_SETTINGS.volume,
+          notifyOn: parsed.notifyOn ?? DEFAULT_SETTINGS.notifyOn,
         });
       }
     } catch {
@@ -92,13 +101,33 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const setNotifyOn = React.useCallback((notifyOn: boolean) => {
+    setSettings((prev) => ({ ...prev, notifyOn }));
+  }, []);
+
   const resetSettings = React.useCallback(() => {
     setSettings(DEFAULT_SETTINGS);
   }, []);
 
   const value = React.useMemo(
-    () => ({ settings, ready, setDuration, setSoundOn, setVolume, resetSettings }),
-    [settings, ready, setDuration, setSoundOn, setVolume, resetSettings],
+    () => ({
+      settings,
+      ready,
+      setDuration,
+      setSoundOn,
+      setVolume,
+      setNotifyOn,
+      resetSettings,
+    }),
+    [
+      settings,
+      ready,
+      setDuration,
+      setSoundOn,
+      setVolume,
+      setNotifyOn,
+      resetSettings,
+    ],
   );
 
   return (

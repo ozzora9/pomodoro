@@ -1,6 +1,7 @@
 import Box from "@mui/joy/Box";
 import TimerApp from "./components/TimerApp";
 import GoalCard from "./components/GoalCard";
+import AlarmSettingsCard from "./components/AlarmSettingsCard";
 import TipsCard from "./components/TipsCard";
 
 export default function Home() {
@@ -19,6 +20,7 @@ export default function Home() {
     >
       <TimerApp />
       <GoalCard />
+      <AlarmSettingsCard />
       <TipsCard />
     </Box>
   );
