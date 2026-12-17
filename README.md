@@ -63,7 +63,8 @@
 | 3차 | v1.2 | 오늘의 목표 한 줄 입력 + 완료 체크 · 날짜별 저장 | #3 | #4 | `6f30c4e` | ✅ |
 | 4차 | v1.3 | 종료 알림음(Web Audio) ON/OFF·볼륨 · 브라우저 알림 권한/표시 · 권한 상태 안내 | #5 | #6 | `efd613a` | ✅ |
 | 5차 | v1.4 | 키보드 단축키(Space/R/1·2·3) · 오늘 완료 세션 카운터 · 다크모드 대비·토글 정비 | #7 #8 | #9 | `c38903d` | ✅ |
-| 6차 | v1.5 | `/login` 404 제거 → 로그인 없이 쓰는 앱 안내 모달 · README/운영 로그 최종 정리 · Before/After 스크린샷 | #10 #11 | #12 | `<<V15_COMMIT>>` | ✅ |
+| 6차 | v1.5 | `/login` 404 제거 → 로그인 없이 쓰는 앱 안내 모달 · README/운영 로그 최종 정리 · Before/After 스크린샷 | #10 #11 | #12 | `309fd89` | ✅ |
+| 핫픽스 | v1.5.1 | 라이트 모드에서 선택된 모드 버튼 글자 대비 수정 · 안내 모달 문구 정리 | #13 | #14 | `0ff78d6` | ✅ |
 
 > 각 차수의 처리 순서·원인 분석·검증 방법은 [docs/ops-log.md](docs/ops-log.md)에 정리되어 있습니다.
 
@@ -71,9 +72,11 @@
 
 ## 스크린샷 / Screenshots
 
-| v1.0 (before) | v1.5 (after) |
+| v1.0 (before) | v1.5.1 (after, 라이트) |
 | --- | --- |
 | ![v1.0](docs/screenshots/v1.0-before.png) | ![v1.5](docs/screenshots/v1.5-after.png) |
+
+![v1.5.1 다크 모드](docs/screenshots/v1.5-after-dark.png)
 
 ---
 
