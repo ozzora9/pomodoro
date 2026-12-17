@@ -70,8 +70,10 @@ export default function AccountModal() {
           </Stack>
 
           <Typography level="body-xs" sx={{ mt: 1, color: "text.tertiary" }}>
-            저장 위치: <Link href="https://github.com/ozzora9/pomodoro" target="_blank">ozzora9/pomodoro</Link>{" "}
-            운영 기록 참고
+            운영 기록:{" "}
+            <Link href="https://github.com/ozzora9/pomodoro" target="_blank" rel="noopener noreferrer">
+              ozzora9/pomodoro
+            </Link>
           </Typography>
         </ModalDialog>
       </Modal>
