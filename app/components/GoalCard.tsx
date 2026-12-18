@@ -258,7 +258,6 @@ export default function GoalCard() {
                   flexDirection: { xs: "column", sm: "row" },
                   alignItems: { xs: "stretch", sm: "center" },
                   gap: 1,
-                  bgcolor: isActive ? "success.50" : "transparent",
                 }}
               >
                 <Box sx={{ flex: 1, minWidth: 0 }}>
