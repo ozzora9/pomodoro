@@ -42,7 +42,7 @@ export default function FooterFeedback() {
         level="body-xs"
         sx={{ color: "text.tertiary", textAlign: "center" }}
       >
-        v1.6 · 설정과 기록은 이 브라우저에만 저장됩니다
+        v1.7 · 설정과 기록은 이 브라우저에만 저장됩니다
       </Typography>
       <Typography
         level="body-xs"

@@ -50,8 +50,8 @@ export default function AccountModal() {
               목표·설정·기록이 사라집니다.
             </Typography>
             <Typography level="body-sm">
-              · 다른 기기와 기록을 함께 보려면 지금은 화면을 보고 옮겨 적어야
-              합니다.
+              · 다른 기기로 옮기려면 ‘최근 7일 기록’ 카드의 JSON 내보내기로
+              백업하거나 화면을 보고 옮겨 적어야 합니다.
             </Typography>
             <Typography level="body-sm">
               · 계정·서버 동기화가 준비되면 이 자리에서 로그인할 수 있게 됩니다.

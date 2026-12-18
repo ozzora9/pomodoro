@@ -12,7 +12,10 @@ import { useTimer } from "react-timer-hook";
 import { ModeKey, useSettings } from "../providers/SettingsProvider";
 import { useStats } from "../providers/StatsProvider";
 import { playAlarmTone, showTimerNotification, unlockAudio } from "../lib/alarm";
+import { TIMER_PRIMARY_BUTTON_ID } from "../lib/focus";
 import SettingsModal from "./SettingsModal";
+
+const CYCLE_LENGTH = 4;
 
 const MODE_META: Record<
   ModeKey,
@@ -117,7 +120,7 @@ export default function TimerApp() {
     }
 
     if (settings.soundOn) {
-      void playAlarmTone(settings.volume);
+      void playAlarmTone(settings.volume, settings.soundPreset);
     }
 
     if (settings.notifyOn) {
@@ -179,6 +182,21 @@ export default function TimerApp() {
 
   const elapsed = plannedSeconds > 0 ? plannedSeconds - remainingSafe : 0;
   const progress = plannedSeconds > 0 ? (elapsed / plannedSeconds) * 100 : 0;
+
+  // 4세션 사이클 중 현재(또는 방금 끝낸) 세션 번호 (1~4)
+  const cycleCompleted = completedToday % CYCLE_LENGTH;
+  const cycleFilledAll = completedToday > 0 && cycleCompleted === 0;
+  const cyclePosition =
+    mode === "pomodoro"
+      ? cycleCompleted + 1
+      : completedToday === 0
+        ? 1
+        : ((completedToday - 1) % CYCLE_LENGTH) + 1;
+  const longBreakDue = cycleFilledAll && mode === "pomodoro";
+
+  const dailyGoal = Math.max(1, settings.dailyGoal);
+  const goalPercent = Math.min(100, Math.round((completedToday / dailyGoal) * 100));
+  const goalReached = completedToday >= dailyGoal;
 
   // 키보드 단축키: 글자를 입력하는 중이거나 조합키를 누른 경우는 건너뛴다.
   const shortcuts = React.useRef({ primaryAction, resetTo, selectMode, mode });
@@ -248,44 +266,88 @@ export default function TimerApp() {
       }}
     >
       <Stack spacing={{ xs: 2.5, sm: 3 }}>
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 1,
-            minHeight: 24,
-          }}
-        >
-          <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
-            오늘 완료 {completedToday}개
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }} aria-hidden>
-            {[0, 1, 2, 3].map((index) => {
-              const filled =
-                completedToday > 0 && completedToday % 4 === 0
-                  ? true
-                  : index < completedToday % 4;
-              const isLongBreakSlot = index === 3;
-              return (
-                <Box
-                  key={index}
-                  sx={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    bg: filled
-                      ? isLongBreakSlot
-                        ? "primary.500"
-                        : "danger.500"
-                      : "neutral.300",
-                    opacity: filled ? 1 : 0.55,
-                  }}
-                />
-              );
-            })}
+        <Stack spacing={1}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
+              minHeight: 24,
+            }}
+          >
+            <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
+              오늘 완료 {completedToday}개
+            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography
+                level="body-sm"
+                sx={{ color: "text.tertiary", fontWeight: 600 }}
+                aria-label={`세션 사이클 ${cyclePosition} / ${CYCLE_LENGTH}`}
+              >
+                세션 {cyclePosition} / {CYCLE_LENGTH}
+              </Typography>
+              <Box
+                sx={{ display: "flex", alignItems: "center", gap: 0.75 }}
+                aria-hidden
+              >
+                {Array.from({ length: CYCLE_LENGTH }, (_, index) => {
+                  const filled = cycleFilledAll ? true : index < cycleCompleted;
+                  const isLongBreakSlot = index === CYCLE_LENGTH - 1;
+                  const isCurrent =
+                    mode === "pomodoro" && index === cycleCompleted;
+                  return (
+                    <Box
+                      key={index}
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: "50%",
+                        bg: filled
+                          ? isLongBreakSlot
+                            ? "primary.500"
+                            : "danger.500"
+                          : "neutral.300",
+                        opacity: filled ? 1 : 0.55,
+                        outline: isCurrent ? "2px solid" : "none",
+                        outlineColor: isCurrent ? "primary.500" : "transparent",
+                        outlineOffset: 1.5,
+                      }}
+                    />
+                  );
+                })}
+              </Box>
+            </Box>
           </Box>
-        </Box>
+
+          <Box>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1,
+                mb: 0.5,
+              }}
+            >
+              <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
+                {goalReached
+                  ? `오늘 목표 ${dailyGoal}개 달성! 🎉`
+                  : `오늘 목표 ${completedToday} / ${dailyGoal}개`}
+              </Typography>
+              <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
+                {longBreakDue ? "긴 휴식 차례예요" : `${goalPercent}%`}
+              </Typography>
+            </Box>
+            <LinearProgress
+              determinate
+              value={goalPercent}
+              color={goalReached ? "success" : "neutral"}
+              aria-label={`하루 목표 진행률 ${goalPercent}%`}
+              sx={{ height: 6, borderRadius: 3 }}
+            />
+          </Box>
+        </Stack>
 
         <ToggleButtonGroup
           value={mode}
@@ -368,6 +430,7 @@ export default function TimerApp() {
           sx={{ width: "100%" }}
         >
           <Button
+            id={TIMER_PRIMARY_BUTTON_ID}
             onClick={primaryAction}
             size="lg"
             color={isRunning ? "neutral" : MODE_META[mode].color}

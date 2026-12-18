@@ -5,22 +5,34 @@ import Box from "@mui/joy/Box";
 import Button from "@mui/joy/Button";
 import Card from "@mui/joy/Card";
 import Checkbox from "@mui/joy/Checkbox";
+import Chip from "@mui/joy/Chip";
 import IconButton from "@mui/joy/IconButton";
 import Input from "@mui/joy/Input";
 import Stack from "@mui/joy/Stack";
+import Tooltip from "@mui/joy/Tooltip";
 import Typography from "@mui/joy/Typography";
+import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import UndoIcon from "@mui/icons-material/Undo";
+import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
 
-const STORAGE_KEY = "pomodoro.goal.v1";
+const STORAGE_KEY = "pomodoro.goals.v2";
+const LEGACY_KEY = "pomodoro.goal.v1";
 const MAX_LENGTH = 80;
+const MAX_ITEMS = 8;
 
-type Goal = {
-  date: string;
+type GoalItem = {
+  id: string;
   text: string;
   done: boolean;
+};
+
+type GoalsState = {
+  date: string;
+  activeId: string | null;
+  items: GoalItem[];
 };
 
 function todayKey(): string {
@@ -30,35 +42,82 @@ function todayKey(): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-function emptyGoal(): Goal {
-  return { date: todayKey(), text: "", done: false };
+function makeId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function emptyState(): GoalsState {
+  return { date: todayKey(), activeId: null, items: [] };
+}
+
+function pickActiveId(items: GoalItem[], preferred: string | null): string | null {
+  if (preferred && items.some((item) => item.id === preferred && !item.done)) {
+    return preferred;
+  }
+  return items.find((item) => !item.done)?.id ?? items[0]?.id ?? null;
 }
 
 export default function GoalCard() {
-  const [goal, setGoal] = React.useState<Goal>(emptyGoal);
-  const [draft, setDraft] = React.useState("");
-  const [editing, setEditing] = React.useState(true);
+  const [state, setState] = React.useState<GoalsState>(emptyState);
   const [ready, setReady] = React.useState(false);
+  const [draft, setDraft] = React.useState("");
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editDraft, setEditDraft] = React.useState("");
 
   // 오늘 목표만 유효하다. 브라우저에 저장된 값이 다른 날짜면 새로 적게 한다.
+  // v1.6의 한 줄 목표(pomodoro.goal.v1)는 첫 번째 목표로 옮긴다.
   React.useEffect(() => {
+    const today = todayKey();
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<Goal>;
-        if (parsed.date === todayKey() && typeof parsed.text === "string") {
-          const restored: Goal = {
-            date: parsed.date,
-            text: parsed.text.slice(0, MAX_LENGTH),
-            done: Boolean(parsed.done),
+        const parsed = JSON.parse(raw) as Partial<GoalsState>;
+        if (parsed.date === today && Array.isArray(parsed.items)) {
+          const items: GoalItem[] = parsed.items
+            .filter(
+              (item): item is GoalItem =>
+                Boolean(item) &&
+                typeof item.text === "string" &&
+                item.text.trim().length > 0,
+            )
+            .slice(0, MAX_ITEMS)
+            .map((item) => ({
+              id: typeof item.id === "string" ? item.id : makeId(),
+              text: item.text.trim().slice(0, MAX_LENGTH),
+              done: Boolean(item.done),
+            }));
+          const preferred =
+            typeof parsed.activeId === "string" ? parsed.activeId : null;
+          setState({
+            date: today,
+            items,
+            activeId: pickActiveId(items, preferred),
+          });
+        }
+      } else {
+        const legacyRaw = window.localStorage.getItem(LEGACY_KEY);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw) as {
+            date?: string;
+            text?: string;
+            done?: boolean;
           };
-          setGoal(restored);
-          setDraft(restored.text);
-          setEditing(restored.text.length === 0);
+          if (
+            legacy.date === today &&
+            typeof legacy.text === "string" &&
+            legacy.text.trim().length > 0
+          ) {
+            const item: GoalItem = {
+              id: makeId(),
+              text: legacy.text.trim().slice(0, MAX_LENGTH),
+              done: Boolean(legacy.done),
+            };
+            setState({ date: today, items: [item], activeId: item.id });
+          }
         }
       }
     } catch {
-      // 저장된 목표가 깨졌으면 빈 목표로 시작한다.
+      // 저장된 목표가 깨졌으면 빈 목록으로 시작한다.
     }
     setReady(true);
   }, []);
@@ -66,28 +125,95 @@ export default function GoalCard() {
   React.useEffect(() => {
     if (!ready) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(goal));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // 저장할 수 없는 브라우저에서는 저장만 건너뛴다.
     }
-  }, [goal, ready]);
+  }, [state, ready]);
 
-  const save = () => {
+  const items = state.items;
+  const doneCount = items.filter((item) => item.done).length;
+  const activeId =
+    state.activeId && items.some((item) => item.id === state.activeId && !item.done)
+      ? state.activeId
+      : items.find((item) => !item.done)?.id ?? null;
+
+  const addGoal = () => {
     const text = draft.trim().slice(0, MAX_LENGTH);
-    if (!text) return;
-    setGoal({ date: todayKey(), text, done: false });
-    setEditing(false);
-  };
-
-  const clear = () => {
-    setGoal(emptyGoal());
+    if (!text || items.length >= MAX_ITEMS) return;
+    const item: GoalItem = { id: makeId(), text, done: false };
+    setState((prev) => {
+      const currentActive = prev.items.find(
+        (goal) => goal.id === prev.activeId && !goal.done,
+      );
+      return {
+        date: todayKey(),
+        items: [...prev.items, item],
+        activeId: currentActive ? prev.activeId : item.id,
+      };
+    });
     setDraft("");
-    setEditing(true);
   };
 
-  const toggleDone = () => {
-    setGoal((prev) => ({ ...prev, done: !prev.done }));
+  const toggleDone = (id: string) => {
+    setState((prev) => {
+      const nextItems = prev.items.map((item) =>
+        item.id === id ? { ...item, done: !item.done } : item,
+      );
+      const changed = nextItems.find((item) => item.id === id);
+      const nextActive =
+        changed?.done && prev.activeId === id
+          ? nextItems.find((item) => !item.done)?.id ?? prev.activeId
+          : prev.activeId;
+      return { ...prev, items: nextItems, activeId: nextActive };
+    });
   };
+
+  const removeGoal = (id: string) => {
+    setState((prev) => {
+      const nextItems = prev.items.filter((item) => item.id !== id);
+      const nextActive =
+        prev.activeId === id
+          ? nextItems.find((item) => !item.done)?.id ?? nextItems[0]?.id ?? null
+          : prev.activeId;
+      return { ...prev, items: nextItems, activeId: nextActive };
+    });
+    if (editingId === id) {
+      setEditingId(null);
+      setEditDraft("");
+    }
+  };
+
+  const setActiveGoal = (id: string) => {
+    setState((prev) => ({ ...prev, activeId: id }));
+  };
+
+  const startEdit = (item: GoalItem) => {
+    setEditingId(item.id);
+    setEditDraft(item.text);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditDraft("");
+  };
+
+  const saveEdit = () => {
+    if (!editingId) return;
+    const text = editDraft.trim().slice(0, MAX_LENGTH);
+    if (!text) return;
+    setState((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.id === editingId ? { ...item, text } : item,
+      ),
+    }));
+    cancelEdit();
+  };
+
+  const editingItem = editingId
+    ? items.find((item) => item.id === editingId) ?? null
+    : null;
 
   return (
     <Card
@@ -100,114 +226,218 @@ export default function GoalCard() {
         borderRadius: { xs: "16px", sm: "20px" },
       }}
     >
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+        }}
+      >
         <Typography level="title-md">오늘의 목표</Typography>
-        {!editing && goal.text ? (
-          <Stack direction="row" spacing={0.5}>
-            <IconButton
-              size="sm"
-              variant="plain"
-              color="neutral"
-              aria-label="목표 바꾸기"
-              onClick={() => {
-                setDraft(goal.text);
-                setEditing(true);
-              }}
-            >
-              <EditIcon fontSize="small" />
-            </IconButton>
-            <IconButton
-              size="sm"
-              variant="plain"
-              color="neutral"
-              aria-label="목표 지우기"
-              onClick={clear}
-            >
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </Stack>
+        {items.length > 0 ? (
+          <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
+            완료 {doneCount} / {items.length}
+          </Typography>
         ) : null}
       </Box>
 
-      {editing ? (
-        <Box sx={{ mt: 1 }}>
+      {items.length > 0 ? (
+        <Stack spacing={1} sx={{ mt: 1.25 }}>
+          {items.map((item) => {
+            const isActive = !item.done && item.id === activeId;
+            return (
+              <Box
+                key={item.id}
+                sx={{
+                  border: "1px solid",
+                  borderColor: isActive ? "success.500" : "divider",
+                  borderRadius: "14px",
+                  p: 1.25,
+                  display: "flex",
+                  flexDirection: { xs: "column", sm: "row" },
+                  alignItems: { xs: "stretch", sm: "center" },
+                  gap: 1,
+                  bgcolor: isActive ? "success.50" : "transparent",
+                }}
+              >
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  {isActive ? (
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      color="success"
+                      sx={{ mb: 0.5, fontWeight: 600 }}
+                    >
+                      이번 세션 목표
+                    </Chip>
+                  ) : null}
+                  <Checkbox
+                    checked={item.done}
+                    onChange={() => toggleDone(item.id)}
+                    label={
+                      <Typography
+                        level="body-lg"
+                        sx={{
+                          textDecoration: item.done ? "line-through" : "none",
+                          color: item.done ? "text.tertiary" : "text.primary",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {item.text}
+                      </Typography>
+                    }
+                    sx={{ alignItems: "flex-start", p: 0.25, mr: 0 }}
+                  />
+                </Box>
+                <Stack
+                  direction="row"
+                  spacing={0.75}
+                  alignItems="center"
+                  sx={{ flexShrink: 0, flexWrap: "wrap" }}
+                >
+                  {!item.done && !isActive ? (
+                    <Tooltip title="이번 세션 목표로 지정" placement="top">
+                      <IconButton
+                        size="sm"
+                        variant="soft"
+                        color="success"
+                        aria-label={`${item.text} 이번 세션 목표로 지정`}
+                        onClick={() => setActiveGoal(item.id)}
+                      >
+                        <PlayCircleOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  ) : null}
+                  <Button
+                    onClick={() => toggleDone(item.id)}
+                    size="md"
+                    variant={item.done ? "outlined" : "solid"}
+                    color={item.done ? "neutral" : "success"}
+                    aria-label={
+                      item.done
+                        ? `${item.text} 목표 완료 취소`
+                        : `${item.text} 목표 완료 체크`
+                    }
+                    startDecorator={
+                      item.done ? (
+                        <UndoIcon fontSize="small" />
+                      ) : (
+                        <CheckCircleOutlineIcon fontSize="small" />
+                      )
+                    }
+                    sx={{
+                      minHeight: 46,
+                      px: 2,
+                      fontSize: "0.98rem",
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      flex: { xs: 1, sm: "none" },
+                    }}
+                  >
+                    {item.done ? "완료 취소" : "완료 체크"}
+                  </Button>
+                  <Tooltip title="목표 수정" placement="top">
+                    <IconButton
+                      size="sm"
+                      variant="plain"
+                      color="neutral"
+                      aria-label={`${item.text} 수정`}
+                      onClick={() => startEdit(item)}
+                    >
+                      <EditIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title="목표 삭제" placement="top">
+                    <IconButton
+                      size="sm"
+                      variant="plain"
+                      color="neutral"
+                      aria-label={`${item.text} 삭제`}
+                      onClick={() => removeGoal(item.id)}
+                    >
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </Stack>
+              </Box>
+            );
+          })}
+        </Stack>
+      ) : null}
+
+      {editingItem ? (
+        <Box sx={{ mt: 1.25 }}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+            <Input
+              value={editDraft}
+              size="md"
+              slotProps={{ input: { maxLength: MAX_LENGTH } }}
+              onChange={(event) => setEditDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") saveEdit();
+                if (event.key === "Escape") cancelEdit();
+              }}
+              aria-label="목표 수정 입력"
+              sx={{ flex: 1 }}
+            />
+            <Button
+              onClick={saveEdit}
+              disabled={editDraft.trim().length === 0}
+              sx={{ minHeight: 40 }}
+            >
+              수정 저장
+            </Button>
+            <Button
+              onClick={cancelEdit}
+              variant="outlined"
+              color="neutral"
+              sx={{ minHeight: 40 }}
+            >
+              취소
+            </Button>
+          </Stack>
+        </Box>
+      ) : items.length < MAX_ITEMS ? (
+        <Box sx={{ mt: items.length > 0 ? 1.25 : 1 }}>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
             <Input
               value={draft}
-              placeholder="예: 빅데이터 7장 요약 끝내기"
+              placeholder={
+                items.length === 0
+                  ? "예: 빅데이터 7장 요약 끝내기"
+                  : "다음 목표를 추가해 보세요"
+              }
               size="lg"
               slotProps={{ input: { maxLength: MAX_LENGTH } }}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") save();
+                if (event.key === "Enter") addGoal();
               }}
+              aria-label="새 목표 입력"
               sx={{ flex: 1 }}
             />
             <Button
-              onClick={save}
+              onClick={addGoal}
               size="lg"
+              variant={items.length === 0 ? "solid" : "soft"}
+              color={items.length === 0 ? "primary" : "neutral"}
               disabled={draft.trim().length === 0}
-              sx={{ minHeight: 48, minWidth: { sm: 96 } }}
+              startDecorator={items.length === 0 ? undefined : <AddIcon />}
+              sx={{ minHeight: 48, minWidth: { sm: 110 } }}
             >
-              저장
+              {items.length === 0 ? "저장" : "목표 추가"}
             </Button>
           </Stack>
           <Typography level="body-xs" sx={{ mt: 0.75, color: "text.tertiary" }}>
-            한 줄이면 충분해요. {draft.trim().length}/{MAX_LENGTH}자
+            한 줄에 하나씩 최대 {MAX_ITEMS}개 · {draft.trim().length}/{MAX_LENGTH}자
           </Typography>
         </Box>
       ) : (
-        <Box
-          sx={{
-            mt: 0.5,
-            display: "flex",
-            alignItems: { xs: "flex-start", sm: "center" },
-            justifyContent: "space-between",
-            flexDirection: { xs: "column", sm: "row" },
-            gap: 1,
-          }}
-        >
-          <Checkbox
-            checked={goal.done}
-            onChange={(event) =>
-              setGoal((prev) => ({ ...prev, done: event.target.checked }))
-            }
-            label={
-              <Typography
-                level="body-lg"
-                sx={{
-                  textDecoration: goal.done ? "line-through" : "none",
-                  color: goal.done ? "text.tertiary" : "text.primary",
-                }}
-              >
-                {goal.text}
-              </Typography>
-            }
-            sx={{ alignItems: "flex-start", p: 0.5, flex: 1 }}
-          />
-          <Button
-            onClick={toggleDone}
-            size="md"
-            variant={goal.done ? "outlined" : "solid"}
-            color={goal.done ? "neutral" : "success"}
-            aria-label={goal.done ? "목표 완료 취소" : "목표 완료 체크"}
-            startDecorator={
-              goal.done ? (
-                <UndoIcon fontSize="small" />
-              ) : (
-                <CheckCircleOutlineIcon fontSize="small" />
-              )
-            }
-            sx={{
-              minHeight: 44,
-              whiteSpace: "nowrap",
-              alignSelf: { xs: "stretch", sm: "center" },
-              flexShrink: 0,
-            }}
-          >
-            {goal.done ? "완료 취소" : "완료 체크"}
-          </Button>
-        </Box>
+        <Typography level="body-xs" sx={{ mt: 1, color: "text.tertiary" }}>
+          목표는 최대 {MAX_ITEMS}개까지 둘 수 있어요. 새로 적으려면 하나를
+          삭제해 주세요.
+        </Typography>
       )}
     </Card>
   );
