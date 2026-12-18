@@ -7,13 +7,19 @@ import Chip from "@mui/joy/Chip";
 import LinearProgress from "@mui/joy/LinearProgress";
 import Sheet from "@mui/joy/Sheet";
 import Stack from "@mui/joy/Stack";
+import Tooltip from "@mui/joy/Tooltip";
 import Typography from "@mui/joy/Typography";
 import ToggleButtonGroup from "@mui/joy/ToggleButtonGroup";
+import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
+import { useColorScheme } from "@mui/joy/styles";
 import { useTimer } from "react-timer-hook";
 import { ModeKey, useSettings } from "../providers/SettingsProvider";
 import { useStats } from "../providers/StatsProvider";
 import { playAlarmTone, showTimerNotification, unlockAudio } from "../lib/alarm";
+import { RESTORE_EVENT } from "../lib/events";
 import { TIMER_PRIMARY_BUTTON_ID } from "../lib/focus";
+import { useFocusMode } from "../lib/focus-mode";
+import { loadGoalsForToday } from "../lib/goals";
 import SettingsModal from "./SettingsModal";
 
 const CYCLE_LENGTH = 4;
@@ -61,7 +67,32 @@ function makeExpiry(minutes: number): Date {
 export default function TimerApp() {
   const { settings, ready } = useSettings();
   const { completedToday, increment } = useStats();
+  const { mode: colorMode } = useColorScheme();
+  const isDark = colorMode === "dark";
+  const { focusMode, setFocusMode } = useFocusMode();
   const [mode, setMode] = React.useState<ModeKey>("pomodoro");
+
+  // 집중 모드에서는 타이머 카드 안에 이번 세션 할 일을 한 줄만 보여 준다.
+  const [sessionTask, setSessionTask] = React.useState<{
+    text: string;
+    done: boolean;
+  } | null>(null);
+
+  React.useEffect(() => {
+    const sync = () => {
+      const state = loadGoalsForToday();
+      const active =
+        state.items.find((item) => item.id === state.activeId) ?? null;
+      setSessionTask(active ? { text: active.text, done: active.done } : null);
+    };
+    sync();
+    window.addEventListener(RESTORE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(RESTORE_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [focusMode]);
   const [hasStarted, setHasStarted] = React.useState(false);
   const [expiryTimestamp, setExpiryTimestamp] = React.useState<Date>(() =>
     makeExpiry(25),
@@ -253,8 +284,22 @@ export default function TimerApp() {
   const goalReached = completedToday >= dailyGoal;
 
   // 키보드 단축키: 글자를 입력하는 중이거나 조합키를 누른 경우는 건너뛴다.
-  const shortcuts = React.useRef({ primaryAction, resetTo, selectMode, mode });
-  shortcuts.current = { primaryAction, resetTo, selectMode, mode };
+  const shortcuts = React.useRef({
+    primaryAction,
+    resetTo,
+    selectMode,
+    mode,
+    focusMode,
+    setFocusMode,
+  });
+  shortcuts.current = {
+    primaryAction,
+    resetTo,
+    selectMode,
+    mode,
+    focusMode,
+    setFocusMode,
+  };
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -300,6 +345,11 @@ export default function TimerApp() {
       }
       if (key === "3") {
         handlers.selectMode("long");
+        return;
+      }
+      if (key === "f") {
+        event.preventDefault();
+        handlers.setFocusMode(!handlers.focusMode);
       }
     };
 
@@ -368,7 +418,7 @@ export default function TimerApp() {
               minHeight: 24,
             }}
           >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
               <Typography
                 level="body-sm"
                 sx={{ color: "text.tertiary", fontWeight: 600 }}
@@ -407,6 +457,35 @@ export default function TimerApp() {
                 })}
               </Box>
             </Box>
+            <Tooltip
+              title={
+                focusMode
+                  ? "집중 모드 끄기 · 단축키 F"
+                  : "집중 모드 켜기 · 타이머와 이번 세션 할 일만 남깁니다 (단축키 F)"
+              }
+              placement="top"
+              arrow
+            >
+              <Button
+                size="sm"
+                variant={focusMode ? "solid" : "outlined"}
+                color={focusMode ? "primary" : "neutral"}
+                onClick={() => setFocusMode(!focusMode)}
+                aria-pressed={focusMode}
+                aria-label={focusMode ? "집중 모드 끄기" : "집중 모드 켜기"}
+                startDecorator={<CenterFocusStrongIcon fontSize="small" />}
+                sx={{
+                  minHeight: { xs: 40, sm: 36 },
+                  px: 1.5,
+                  fontSize: "0.8rem",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                }}
+              >
+                집중 모드
+              </Button>
+            </Tooltip>
           </Box>
 
           <Box>
@@ -434,11 +513,56 @@ export default function TimerApp() {
             <LinearProgress
               determinate
               value={goalPercent}
-              color={goalReached ? "success" : "neutral"}
               aria-label={`세션 목표 진행률 ${goalPercent}%`}
-              sx={{ height: 6, borderRadius: 3 }}
+              sx={{
+                height: 8,
+                borderRadius: 4,
+                // 다크 모드에서도 트랙과 채움 막대가 또렷이 구분되도록 모드별 색상을 지정한다.
+                bgcolor: isDark
+                  ? "rgba(255, 255, 255, 0.28)"
+                  : "rgba(15, 23, 42, 0.14)",
+                "&::before": {
+                  bgcolor: goalReached
+                    ? isDark
+                      ? "#5fd68a"
+                      : "#1b7f46"
+                    : isDark
+                      ? "#74b3ff"
+                      : "#1a5fd0",
+                },
+              }}
             />
           </Box>
+
+          {focusMode && sessionTask ? (
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 0.5,
+                minWidth: 0,
+                px: 1,
+                py: 0.5,
+                borderRadius: "8px",
+                bgcolor: "background.level1",
+              }}
+            >
+              <Typography
+                level="body-sm"
+                title={sessionTask.text}
+                sx={{
+                  color: sessionTask.done ? "text.tertiary" : "text.secondary",
+                  textDecoration: sessionTask.done ? "line-through" : "none",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                📌 이번 세션 할 일 · {sessionTask.text}
+              </Typography>
+            </Box>
+          ) : null}
 
           {celebrate ? (
             <Box
