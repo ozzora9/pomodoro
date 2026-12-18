@@ -11,6 +11,8 @@ export type Settings = {
   soundOn: boolean;
   volume: number;
   notifyOn: boolean;
+  // 휴식이 끝난 뒤 다음 뽀모도로(집중) 세션을 자동으로 시작할지 여부
+  autoStartNext: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   soundOn: true,
   volume: 0.7,
   notifyOn: true,
+  autoStartNext: false,
 };
 
 export const MIN_MINUTES = 1;
@@ -37,6 +40,7 @@ type SettingsContextValue = {
   setSoundOn: (on: boolean) => void;
   setVolume: (volume: number) => void;
   setNotifyOn: (on: boolean) => void;
+  setAutoStartNext: (on: boolean) => void;
   resetSettings: () => void;
 };
 
@@ -66,6 +70,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
               ? Math.min(1, Math.max(0, parsed.volume))
               : DEFAULT_SETTINGS.volume,
           notifyOn: parsed.notifyOn ?? DEFAULT_SETTINGS.notifyOn,
+          autoStartNext: parsed.autoStartNext ?? DEFAULT_SETTINGS.autoStartNext,
         });
       }
     } catch {
@@ -105,6 +110,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((prev) => ({ ...prev, notifyOn }));
   }, []);
 
+  const setAutoStartNext = React.useCallback((autoStartNext: boolean) => {
+    setSettings((prev) => ({ ...prev, autoStartNext }));
+  }, []);
+
   const resetSettings = React.useCallback(() => {
     setSettings(DEFAULT_SETTINGS);
   }, []);
@@ -117,6 +126,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setSoundOn,
       setVolume,
       setNotifyOn,
+      setAutoStartNext,
       resetSettings,
     }),
     [
@@ -126,6 +136,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setSoundOn,
       setVolume,
       setNotifyOn,
+      setAutoStartNext,
       resetSettings,
     ],
   );

@@ -38,8 +38,17 @@ export default function FooterFeedback() {
       >
         💬 피드백 남기기 (GitHub Issues)
       </Typography>
-      <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
-        v1.5 · 오픈소스 운영 과제 배포본
+      <Typography
+        level="body-xs"
+        sx={{ color: "text.tertiary", textAlign: "center" }}
+      >
+        v1.6 · 설정과 기록은 이 브라우저에만 저장됩니다
+      </Typography>
+      <Typography
+        level="body-xs"
+        sx={{ color: "text.tertiary", textAlign: "center", opacity: 0.85 }}
+      >
+        브라우저 데이터·캐시를 지우면 오늘의 목표·설정·완료 기록이 사라져요.
       </Typography>
     </Box>
   );
