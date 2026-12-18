@@ -112,7 +112,7 @@ export default function WeeklyStatsCard() {
                     width: "68%",
                     height: heightPx,
                     borderRadius: "6px 6px 2px 2px",
-                    bg:
+                    bgcolor:
                       day.isToday && day.completed > 0
                         ? "danger.500"
                         : day.completed > 0
