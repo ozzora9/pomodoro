@@ -12,6 +12,7 @@ import { useTimer } from "react-timer-hook";
 import { ModeKey, useSettings } from "../providers/SettingsProvider";
 import { useStats } from "../providers/StatsProvider";
 import { playAlarmTone, showTimerNotification, unlockAudio } from "../lib/alarm";
+import SettingsModal from "./SettingsModal";
 
 const MODE_META: Record<
   ModeKey,
@@ -57,6 +58,12 @@ export default function TimerApp() {
   const { totalSeconds: remaining, isRunning, pause, resume, restart } = timer;
   const remainingSafe = Math.max(0, remaining);
 
+  const hasStartedRef = React.useRef(false);
+  const isRunningRef = React.useRef(false);
+  const readyAppliedRef = React.useRef(false);
+  hasStartedRef.current = hasStarted;
+  isRunningRef.current = isRunning;
+
   const resetTo = React.useCallback(
     (nextMode: ModeKey, autoStart = false) => {
       const next = makeExpiry(settings.durations[nextMode]);
@@ -70,10 +77,36 @@ export default function TimerApp() {
   // 저장된 설정을 읽은 뒤, 그리고 타이머 길이가 바뀔 때 현재 모드 길이로 맞춘다.
   React.useEffect(() => {
     if (!ready) return;
+    if (!readyAppliedRef.current) {
+      readyAppliedRef.current = true;
+      // 설정을 읽기 전에 이미 시작한 타이머는 설정 로딩으로 리셋하지 않는다.
+      if (hasStartedRef.current) return;
+    }
+    // 실행 중인 타이머는 설정 변경으로 중간에 리셋하지 않는다.
+    if (isRunningRef.current) return;
     resetTo(mode, false);
     // mode는 사용자가 바꿀 때 selectMode에서 직접 처리한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, minutes]);
+
+  // 브라우저 탭 제목에 남은 시간·상태를 표시해 다른 탭에 있어도 확인할 수 있게 한다.
+  React.useEffect(() => {
+    const base = "뽀모도로 타이머";
+    if (hasStarted && remainingSafe > 0) {
+      const time = `${pad(Math.floor(remainingSafe / 60))}:${pad(remainingSafe % 60)}`;
+      const state = isRunning
+        ? mode === "pomodoro"
+          ? "집중 중"
+          : "휴식 중"
+        : "일시정지";
+      document.title = `${time} ${state} · ${base}`;
+    } else {
+      document.title = base;
+    }
+    return () => {
+      document.title = base;
+    };
+  }, [hasStarted, isRunning, remainingSafe, mode]);
 
   onExpireRef.current = () => {
     setHasStarted(false);
@@ -95,6 +128,12 @@ export default function TimerApp() {
           ? `${minutes}분 집중을 마쳤어요. 잠깐 쉬어가세요.`
           : `${minutes}분 휴식이 끝났어요. 다시 시작해 볼까요?`,
       );
+    }
+
+    // 휴식이 끝난 뒤 다음 뽀모도로를 자동으로 시작하는 설정(기본 꺼짐).
+    if (mode !== "pomodoro" && settings.autoStartNext) {
+      setMode("pomodoro");
+      resetTo("pomodoro", true);
     }
   };
 
@@ -276,12 +315,21 @@ export default function TimerApp() {
         </ToggleButtonGroup>
 
         <Box sx={{ textAlign: "center" }}>
-          <Typography
-            level="body-sm"
-            sx={{ color: "text.tertiary", mb: 0.5 }}
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexWrap: "wrap",
+              gap: 0.5,
+              mb: 0.5,
+            }}
           >
-            {MODE_META[mode].label} · {minutes}분
-          </Typography>
+            <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
+              {MODE_META[mode].label} · {minutes}분
+            </Typography>
+            <SettingsModal trigger="text" />
+          </Box>
           <Typography
             level="h1"
             aria-live="polite"

@@ -11,6 +11,8 @@ import Stack from "@mui/joy/Stack";
 import Typography from "@mui/joy/Typography";
 import EditIcon from "@mui/icons-material/Edit";
 import CloseIcon from "@mui/icons-material/Close";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import UndoIcon from "@mui/icons-material/Undo";
 
 const STORAGE_KEY = "pomodoro.goal.v1";
 const MAX_LENGTH = 80;
@@ -83,6 +85,10 @@ export default function GoalCard() {
     setEditing(true);
   };
 
+  const toggleDone = () => {
+    setGoal((prev) => ({ ...prev, done: !prev.done }));
+  };
+
   return (
     <Card
       variant="outlined"
@@ -151,7 +157,16 @@ export default function GoalCard() {
           </Typography>
         </Box>
       ) : (
-        <Box sx={{ mt: 0.5 }}>
+        <Box
+          sx={{
+            mt: 0.5,
+            display: "flex",
+            alignItems: { xs: "flex-start", sm: "center" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: 1,
+          }}
+        >
           <Checkbox
             checked={goal.done}
             onChange={(event) =>
@@ -168,8 +183,30 @@ export default function GoalCard() {
                 {goal.text}
               </Typography>
             }
-            sx={{ alignItems: "flex-start", p: 0.5 }}
+            sx={{ alignItems: "flex-start", p: 0.5, flex: 1 }}
           />
+          <Button
+            onClick={toggleDone}
+            size="md"
+            variant={goal.done ? "outlined" : "solid"}
+            color={goal.done ? "neutral" : "success"}
+            aria-label={goal.done ? "목표 완료 취소" : "목표 완료 체크"}
+            startDecorator={
+              goal.done ? (
+                <UndoIcon fontSize="small" />
+              ) : (
+                <CheckCircleOutlineIcon fontSize="small" />
+              )
+            }
+            sx={{
+              minHeight: 44,
+              whiteSpace: "nowrap",
+              alignSelf: { xs: "stretch", sm: "center" },
+              flexShrink: 0,
+            }}
+          >
+            {goal.done ? "완료 취소" : "완료 체크"}
+          </Button>
         </Box>
       )}
     </Card>
