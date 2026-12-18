@@ -139,7 +139,7 @@ export default function SettingsModal({
           <ModalClose />
           <Typography level="title-lg">설정</Typography>
           <Typography level="body-sm" sx={{ color: "text.secondary" }}>
-            타이머 길이와 하루 목표를 바꾸면 바로 적용되고, 이 브라우저에
+            타이머 길이와 세션 목표를 바꾸면 바로 적용되고, 이 브라우저에
             저장돼요.
           </Typography>
 
@@ -192,7 +192,7 @@ export default function SettingsModal({
             ))}
 
             <FormControl>
-              <FormLabel>하루 목표 세션 수</FormLabel>
+              <FormLabel>세션 목표 수 (하루)</FormLabel>
               <Stack
                 direction="row"
                 spacing={0.75}
@@ -208,7 +208,7 @@ export default function SettingsModal({
                       Number(goalDraft) === count ? "solid" : "outlined"
                     }
                     color={Number(goalDraft) === count ? "primary" : "neutral"}
-                    aria-label={`하루 목표 ${count}개로 설정`}
+                    aria-label={`세션 목표 ${count}개로 설정`}
                     onClick={() => setGoalDraft(String(count))}
                     sx={{ minHeight: 34 }}
                   >
@@ -229,7 +229,7 @@ export default function SettingsModal({
                 onChange={(event) => setGoalDraft(event.target.value)}
                 endDecorator="개"
                 size="lg"
-                aria-label="하루 목표 세션 수"
+                aria-label="하루 세션 목표 수"
               />
               <FormHelperText>
                 기본 4개 · 1~20개 · 타이머 상단에 진행률을 표시해요
@@ -270,7 +270,7 @@ export default function SettingsModal({
           <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
             알림음 종류와 볼륨은 아래 ‘종료 알림’ 카드에서 바꿀 수 있어요. 설정과
             기록은 이 브라우저에만 저장되고, 브라우저 데이터·캐시를 지우면
-            목표·설정·기록이 사라집니다.
+            할 일·설정·기록이 사라집니다.
           </Typography>
 
           <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>

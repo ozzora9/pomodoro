@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { RESTORE_EVENT } from "../lib/events";
 
 export type StatsHistory = Record<string, number>;
 
@@ -25,15 +26,18 @@ function todayKey(): string {
   return dateKey(new Date());
 }
 
-function parseDateKey(key: string): Date | null {
+export function parseDateKey(key: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(date.getTime()) ? null : date;
+  if (Number.isNaN(date.getTime())) return null;
+  // 2026-02-31처럼 보정되며 다른 날짜로 바뀌는 키는 버린다.
+  if (dateKey(date) !== key) return null;
+  return date;
 }
 
-function sanitizeHistory(raw: unknown): StatsHistory {
-  if (!raw || typeof raw !== "object") return {};
+export function sanitizeHistory(raw: unknown): StatsHistory {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: StatsHistory = {};
   Object.entries(raw as Record<string, unknown>).forEach(([key, value]) => {
     if (!parseDateKey(key)) return;
@@ -69,10 +73,14 @@ function loadHistory(): StatsHistory {
   return {};
 }
 
-function buildLast7Days(history: StatsHistory, today: string): DayStat[] {
+function buildLastDays(
+  history: StatsHistory,
+  today: string,
+  count: number,
+): DayStat[] {
   const base = parseDateKey(today) ?? new Date();
   const days: DayStat[] = [];
-  for (let offset = 6; offset >= 0; offset -= 1) {
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
     const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() - offset);
     const key = dateKey(day);
     days.push({
@@ -88,6 +96,7 @@ function buildLast7Days(history: StatsHistory, today: string): DayStat[] {
 type StatsContextValue = {
   history: StatsHistory;
   last7Days: DayStat[];
+  last30Days: DayStat[];
   ready: boolean;
   completedToday: number;
   increment: () => void;
@@ -105,6 +114,16 @@ export function StatsProvider({ children }: { children: React.ReactNode }) {
     setToday(todayKey());
     setHistory(loadHistory());
     setReady(true);
+  }, []);
+
+  // JSON 가져오기로 기록이 바뀌면 다시 읽어 통계에 바로 반영한다.
+  React.useEffect(() => {
+    const onRestore = () => {
+      setToday(todayKey());
+      setHistory(loadHistory());
+    };
+    window.addEventListener(RESTORE_EVENT, onRestore);
+    return () => window.removeEventListener(RESTORE_EVENT, onRestore);
   }, []);
 
   React.useEffect(() => {
@@ -129,7 +148,12 @@ export function StatsProvider({ children }: { children: React.ReactNode }) {
   const completedToday = history[todayKey()] ?? 0;
 
   const last7Days = React.useMemo(
-    () => (ready && today ? buildLast7Days(history, today) : []),
+    () => (ready && today ? buildLastDays(history, today, 7) : []),
+    [history, ready, today],
+  );
+
+  const last30Days = React.useMemo(
+    () => (ready && today ? buildLastDays(history, today, 30) : []),
     [history, ready, today],
   );
 
@@ -137,12 +161,21 @@ export function StatsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       history,
       last7Days,
+      last30Days,
       ready,
       completedToday,
       increment,
       resetToday,
     }),
-    [history, last7Days, ready, completedToday, increment, resetToday],
+    [
+      history,
+      last7Days,
+      last30Days,
+      ready,
+      completedToday,
+      increment,
+      resetToday,
+    ],
   );
 
   return <StatsContext.Provider value={value}>{children}</StatsContext.Provider>;

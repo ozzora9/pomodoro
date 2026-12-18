@@ -21,6 +21,8 @@ import {
   requestNotificationPermission,
 } from "../lib/alarm";
 import { useSettings } from "../providers/SettingsProvider";
+import { useCollapsed } from "../lib/collapse";
+import CollapseHeader from "./CollapseHeader";
 
 type PermissionState = ReturnType<typeof getNotificationPermission>;
 
@@ -36,6 +38,7 @@ const PERMISSION_TEXT: Record<PermissionState, string> = {
 export default function AlarmSettingsCard() {
   const { settings, setSoundOn, setVolume, setNotifyOn, setSoundPreset } =
     useSettings();
+  const { collapsed, toggle } = useCollapsed("alarm");
   const [permission, setPermission] = React.useState<PermissionState>("default");
 
   React.useEffect(() => {
@@ -74,11 +77,23 @@ export default function AlarmSettingsCard() {
         borderRadius: { xs: "16px", sm: "20px" },
       }}
     >
-      <Typography level="title-md" sx={{ mb: 1 }}>
-        종료 알림
-      </Typography>
+      <CollapseHeader
+        controlId="alarm-panel"
+        title="종료 알림"
+        open={!collapsed}
+        onToggle={toggle}
+      >
+        <Typography level="title-md">종료 알림</Typography>
+        <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
+          {settings.soundOn
+            ? `알림음 ${selectedPreset.label} · ${Math.round(settings.volume * 100)}%`
+            : "알림음 꺼짐"}
+        </Typography>
+      </CollapseHeader>
 
-      <Stack spacing={1.5}>
+      {!collapsed ? (
+        <Box id="alarm-panel" sx={{ mt: 1 }}>
+          <Stack spacing={1.5}>
         <Box
           sx={{
             display: "flex",
@@ -219,7 +234,9 @@ export default function AlarmSettingsCard() {
             {PERMISSION_TEXT[permission]}
           </Typography>
         )}
-      </Stack>
+          </Stack>
+        </Box>
+      ) : null}
     </Card>
   );
 }

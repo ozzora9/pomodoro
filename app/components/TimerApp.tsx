@@ -3,6 +3,7 @@
 import * as React from "react";
 import Box from "@mui/joy/Box";
 import Button from "@mui/joy/Button";
+import Chip from "@mui/joy/Chip";
 import LinearProgress from "@mui/joy/LinearProgress";
 import Sheet from "@mui/joy/Sheet";
 import Stack from "@mui/joy/Stack";
@@ -27,6 +28,25 @@ const MODE_META: Record<
 };
 
 const MODE_ORDER: ModeKey[] = ["pomodoro", "short", "long"];
+
+// 세션 목표 달성 축하 컨페티 조각(위치·지연·색을 고정 배열로 둬 렌더마다 흔들리지 않게 한다).
+const CONFETTI_COLORS = [
+  "#e5484d",
+  "#4c8bf5",
+  "#30a46c",
+  "#f5a524",
+  "#8e4ec6",
+  "#e93d82",
+];
+const CONFETTI_PIECES = Array.from({ length: 16 }, (_, index) => ({
+  left: 6 + ((index * 37) % 88),
+  delay: (index % 6) * 110,
+  duration: 1900 + ((index * 53) % 700),
+  drift: ((index % 5) - 2) * 10,
+  size: index % 3 === 0 ? 9 : 7,
+  round: index % 4 === 0,
+  color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+}));
 
 function pad(n: number): string {
   return String(Math.max(0, n)).padStart(2, "0");
@@ -66,6 +86,37 @@ export default function TimerApp() {
   const readyAppliedRef = React.useRef(false);
   hasStartedRef.current = hasStarted;
   isRunningRef.current = isRunning;
+
+  // 하루 세션 목표를 채운 순간에만 잠깐 축하 배지·컨페티를 보여 준다.
+  const [celebrate, setCelebrate] = React.useState(false);
+  const [celebrateAnimate, setCelebrateAnimate] = React.useState(false);
+  const celebrateTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(
+    () => () => {
+      if (celebrateTimerRef.current !== null) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const triggerCelebration = () => {
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setCelebrate(true);
+    setCelebrateAnimate(!reduced);
+    if (celebrateTimerRef.current !== null) {
+      window.clearTimeout(celebrateTimerRef.current);
+    }
+    celebrateTimerRef.current = window.setTimeout(() => {
+      setCelebrate(false);
+      setCelebrateAnimate(false);
+      celebrateTimerRef.current = null;
+    }, 4200);
+  };
 
   const resetTo = React.useCallback(
     (nextMode: ModeKey, autoStart = false) => {
@@ -116,6 +167,9 @@ export default function TimerApp() {
 
     // 뽀모도로(집중) 세션을 끝냈을 때만 오늘 기록을 올린다.
     if (mode === "pomodoro") {
+      if (completedToday < dailyGoal && completedToday + 1 >= dailyGoal) {
+        triggerCelebration();
+      }
       increment();
     }
 
@@ -263,8 +317,46 @@ export default function TimerApp() {
         p: { xs: 2.5, sm: 4 },
         borderRadius: { xs: "20px", sm: "24px" },
         boxShadow: "sm",
+        position: "relative",
+        overflow: "hidden",
       }}
     >
+      {celebrate && celebrateAnimate ? (
+        <Box
+          aria-hidden
+          sx={{
+            position: "absolute",
+            inset: 0,
+            overflow: "hidden",
+            pointerEvents: "none",
+            zIndex: 2,
+          }}
+        >
+          {CONFETTI_PIECES.map((piece, index) => (
+            <Box
+              key={index}
+              className="goal-confetti-piece"
+              sx={{
+                position: "absolute",
+                top: -12,
+                left: `${piece.left}%`,
+                width: piece.size,
+                height: piece.round ? piece.size : Math.round(piece.size * 0.5),
+                borderRadius: piece.round ? "50%" : "2px",
+                bgcolor: piece.color,
+                animationName: "goal-confetti-fall",
+                animationFillMode: "forwards",
+                animationTimingFunction: "cubic-bezier(0.25, 0.6, 0.4, 1)",
+                animationDelay: `${piece.delay}ms`,
+                animationDuration: `${piece.duration}ms`,
+              }}
+              style={
+                { "--confetti-drift": `${piece.drift}px` } as React.CSSProperties
+              }
+            />
+          ))}
+        </Box>
+      ) : null}
       <Stack spacing={{ xs: 2.5, sm: 3 }}>
         <Stack spacing={1}>
           <Box
@@ -332,8 +424,8 @@ export default function TimerApp() {
             >
               <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
                 {goalReached
-                  ? `오늘 목표 ${dailyGoal}개 달성! 🎉`
-                  : `오늘 목표 ${completedToday} / ${dailyGoal}개`}
+                  ? `세션 목표 ${dailyGoal}개 달성! 🎉`
+                  : `세션 목표 ${completedToday} / ${dailyGoal}개`}
               </Typography>
               <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
                 {longBreakDue ? "긴 휴식 차례예요" : `${goalPercent}%`}
@@ -343,10 +435,39 @@ export default function TimerApp() {
               determinate
               value={goalPercent}
               color={goalReached ? "success" : "neutral"}
-              aria-label={`하루 목표 진행률 ${goalPercent}%`}
+              aria-label={`세션 목표 진행률 ${goalPercent}%`}
               sx={{ height: 6, borderRadius: 3 }}
             />
           </Box>
+
+          {celebrate ? (
+            <Box
+              role="status"
+              className="goal-celebrate-badge"
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                animation: celebrateAnimate
+                  ? "goal-pop 480ms ease-out"
+                  : "none",
+              }}
+            >
+              <Chip
+                size="md"
+                variant="soft"
+                color="success"
+                sx={{
+                  fontWeight: 700,
+                  fontSize: "0.92rem",
+                  maxWidth: "100%",
+                  whiteSpace: "normal",
+                  textAlign: "center",
+                }}
+              >
+                🎉 세션 목표 달성! 오늘 {completedToday} / {dailyGoal}개 완료
+              </Chip>
+            </Box>
+          ) : null}
         </Stack>
 
         <ToggleButtonGroup

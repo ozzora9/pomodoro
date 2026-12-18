@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { isSoundPreset, SoundPreset } from "../lib/alarm";
+import { RESTORE_EVENT } from "../lib/events";
 
 export type ModeKey = "pomodoro" | "short" | "long";
 
@@ -16,7 +17,7 @@ export type Settings = {
   autoStartNext: boolean;
   // 종료 알림음 프리셋
   soundPreset: SoundPreset;
-  // 하루 목표 뽀모도로 세션 수
+  // 세션 목표 뽀모도로 세션 수 (하루에 끝내겠다는 집중 세션 개수)
   dailyGoal: number;
 };
 
@@ -47,6 +48,37 @@ export function clampDailyGoal(value: number): number {
   return Math.min(MAX_DAILY_GOAL, Math.max(MIN_DAILY_GOAL, Math.round(value)));
 }
 
+// 브라우저에 저장된 설정을 읽는다. 값이 깨졌으면 null을 돌려 기본값을 쓰게 한다.
+export function loadStoredSettings(): Settings | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Settings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      durations: {
+        pomodoro: clampMinutes(Number(parsed.durations?.pomodoro)),
+        short: clampMinutes(Number(parsed.durations?.short)),
+        long: clampMinutes(Number(parsed.durations?.long)),
+      },
+      soundOn: parsed.soundOn ?? DEFAULT_SETTINGS.soundOn,
+      volume:
+        typeof parsed.volume === "number"
+          ? Math.min(1, Math.max(0, parsed.volume))
+          : DEFAULT_SETTINGS.volume,
+      notifyOn: parsed.notifyOn ?? DEFAULT_SETTINGS.notifyOn,
+      autoStartNext: parsed.autoStartNext ?? DEFAULT_SETTINGS.autoStartNext,
+      soundPreset: isSoundPreset(parsed.soundPreset)
+        ? parsed.soundPreset
+        : DEFAULT_SETTINGS.soundPreset,
+      dailyGoal: clampDailyGoal(Number(parsed.dailyGoal)),
+    };
+  } catch {
+    return null;
+  }
+}
+
 type SettingsContextValue = {
   settings: Settings;
   ready: boolean;
@@ -68,35 +100,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   // 저장된 설정은 브라우저에만 남는다. 첫 렌더에서는 읽지 않아 hydration 불일치를 피한다.
   React.useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<Settings>;
-        setSettings({
-          ...DEFAULT_SETTINGS,
-          ...parsed,
-          durations: {
-            pomodoro: clampMinutes(Number(parsed.durations?.pomodoro)),
-            short: clampMinutes(Number(parsed.durations?.short)),
-            long: clampMinutes(Number(parsed.durations?.long)),
-          },
-          soundOn: parsed.soundOn ?? DEFAULT_SETTINGS.soundOn,
-          volume:
-            typeof parsed.volume === "number"
-              ? Math.min(1, Math.max(0, parsed.volume))
-              : DEFAULT_SETTINGS.volume,
-          notifyOn: parsed.notifyOn ?? DEFAULT_SETTINGS.notifyOn,
-          autoStartNext: parsed.autoStartNext ?? DEFAULT_SETTINGS.autoStartNext,
-          soundPreset: isSoundPreset(parsed.soundPreset)
-            ? parsed.soundPreset
-            : DEFAULT_SETTINGS.soundPreset,
-          dailyGoal: clampDailyGoal(Number(parsed.dailyGoal)),
-        });
-      }
-    } catch {
-      // 저장된 값이 깨졌으면 기본값으로 시작한다.
-    }
+    const stored = loadStoredSettings();
+    if (stored) setSettings(stored);
     setReady(true);
+  }, []);
+
+  // JSON 가져오기로 저장값이 바뀌면 다시 읽어 화면에 바로 반영한다.
+  React.useEffect(() => {
+    const onRestore = () => {
+      const stored = loadStoredSettings();
+      if (stored) setSettings(stored);
+    };
+    window.addEventListener(RESTORE_EVENT, onRestore);
+    return () => window.removeEventListener(RESTORE_EVENT, onRestore);
   }, []);
 
   React.useEffect(() => {

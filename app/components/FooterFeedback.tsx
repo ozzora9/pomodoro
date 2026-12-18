@@ -42,13 +42,13 @@ export default function FooterFeedback() {
         level="body-xs"
         sx={{ color: "text.tertiary", textAlign: "center" }}
       >
-        v1.7 · 설정과 기록은 이 브라우저에만 저장됩니다
+        v1.8 · 설정과 기록은 이 브라우저에만 저장됩니다
       </Typography>
       <Typography
         level="body-xs"
         sx={{ color: "text.tertiary", textAlign: "center", opacity: 0.85 }}
       >
-        브라우저 데이터·캐시를 지우면 오늘의 목표·설정·완료 기록이 사라져요.
+        브라우저 데이터·캐시를 지우면 오늘 할 일·설정·완료 기록이 사라져요.
       </Typography>
     </Box>
   );
