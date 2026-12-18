@@ -31,7 +31,7 @@ import {
   makeGoalId,
   todayKey,
 } from "../lib/goals";
-import { RESTORE_EVENT } from "../lib/events";
+import { GOALS_EVENT, RESTORE_EVENT } from "../lib/events";
 
 export default function GoalCard() {
   const [state, setState] = React.useState<GoalsState>(() => ({
@@ -81,6 +81,7 @@ export default function GoalCard() {
     } catch {
       // 저장할 수 없는 브라우저에서는 저장만 건너뛴다.
     }
+    window.dispatchEvent(new Event(GOALS_EVENT));
   }, [state, ready]);
 
   const items = state.items;

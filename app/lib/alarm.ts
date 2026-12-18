@@ -209,6 +209,34 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
+// 첫 타이머 시작 때 브라우저 알림 권한을 한 번만 자연스럽게 묻기 위한 저장 키.
+// 한 번 물었으면 이후에는 사용자가 종료 알림 카드에서 직접 허용 버튼을 누를 때만 묻는다.
+export const NOTIFICATION_PROMPT_KEY = "pomodoro.notifyPrompt.v1";
+
+// 사용자가 시작 버튼을 누른(사용자 제스처) 컨텍스트 안에서 호출한다.
+// 권한이 아직 결정되지 않았고(default) 이 브라우저에서 한 번도 묻지 않았을 때만 요청한다.
+export function requestNotificationPermissionOnFirstStart(): boolean {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return false;
+  }
+  if (Notification.permission !== "default") return false;
+  let alreadyAsked = false;
+  try {
+    alreadyAsked = window.localStorage.getItem(NOTIFICATION_PROMPT_KEY) === "1";
+  } catch {
+    alreadyAsked = false;
+  }
+  if (alreadyAsked) return false;
+  try {
+    // 요청을 보내기 전에 플래그를 남겨 빠른 연속 클릭에도 한 번만 요청한다.
+    window.localStorage.setItem(NOTIFICATION_PROMPT_KEY, "1");
+  } catch {
+    // 저장할 수 없는 브라우저에서는 이번 클릭에서만 요청한다.
+  }
+  void requestNotificationPermission();
+  return true;
+}
+
 export function showTimerNotification(title: string, body: string): boolean {
   if (typeof window === "undefined" || !("Notification" in window)) return false;
   if (Notification.permission !== "granted") return false;

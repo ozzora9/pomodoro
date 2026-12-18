@@ -1,5 +1,8 @@
 html {
   -webkit-text-size-adjust: 100%;
+  /* 집중 모드 전환으로 페이지가 짧아져 세로 스크롤바가 사라져도 카드가 좌우로 밀리지 않게
+     스크롤바 자리를 미리 확보한다(CLS 방지). */
+  scrollbar-gutter: stable;
 }
 
 body {
