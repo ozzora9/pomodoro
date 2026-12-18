@@ -20,35 +20,109 @@ import {
 import { useCollapsed } from "../lib/collapse";
 import CollapseHeader from "./CollapseHeader";
 
-type Range = 7 | 30;
+type Range = "7" | "30" | "weekly";
 
 type Notice = {
   color: "success" | "danger";
   message: string;
 };
 
+type ChartBar = {
+  key: string;
+  completed: number;
+  highlight: boolean;
+  valueLabel: string;
+  axisLabel: string;
+  sublabel: string | null;
+  ariaLabel: string;
+};
+
 const MAX_IMPORT_BYTES = 512 * 1024;
+
+function formatMonthDay(dateKey: string): string {
+  const [, month, day] = dateKey.split("-");
+  return `${Number(month)}/${Number(day)}`;
+}
 
 export default function WeeklyStatsCard() {
   const { last7Days, last30Days } = useStats();
   const { collapsed, toggle } = useCollapsed("stats");
-  const [range, setRange] = React.useState<Range>(7);
+  const [range, setRange] = React.useState<Range>("7");
   const [exportedFile, setExportedFile] = React.useState<string | null>(null);
   const [restoreNotice, setRestoreNotice] = React.useState<Notice | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const isMonthly = range === 30;
-  const days = isMonthly ? last30Days : last7Days;
+  const isMonthly = range === "30";
+  const isWeekly = range === "weekly";
+
+  const bars = React.useMemo<ChartBar[]>(() => {
+    if (isWeekly) {
+      // 최근 28일을 오래된 순으로 7일씩 4묶음으로 나눈다. 마지막 묶음이 이번 주다.
+      const recent = last30Days.slice(-28);
+      const weeks: ChartBar[] = [];
+      for (let week = 0; week < 4; week += 1) {
+        const chunk = recent.slice(week * 7, week * 7 + 7);
+        const first = chunk[0];
+        const last = chunk[chunk.length - 1];
+        if (!first || !last) break;
+        const completed = chunk.reduce((sum, day) => sum + day.completed, 0);
+        const isCurrent = week === 3;
+        const weekLabel = isCurrent ? "이번 주" : `${3 - week}주 전`;
+        const rangeLabel = `${formatMonthDay(first.date)}~${formatMonthDay(last.date)}`;
+        weeks.push({
+          key: `week-${week + 1}`,
+          completed,
+          highlight: isCurrent,
+          valueLabel: String(completed),
+          axisLabel: weekLabel,
+          sublabel: rangeLabel,
+          ariaLabel: `${rangeLabel} ${weekLabel} 완료 ${completed}개`,
+        });
+      }
+      return weeks;
+    }
+
+    const source = isMonthly ? last30Days : last7Days;
+    return source.map((day, index) => {
+      const isLast = index === source.length - 1;
+      if (isMonthly) {
+        // 30일 그래프는 첫날·5일 간격·오늘만 날짜 눈금을 표시해 겹침을 막는다.
+        const isMajor = index === 0 || isLast || index % 5 === 0;
+        return {
+          key: day.date,
+          completed: day.completed,
+          highlight: day.isToday,
+          valueLabel: String(day.completed),
+          axisLabel: isMajor
+            ? day.isToday
+              ? "오늘"
+              : formatMonthDay(day.date)
+            : "",
+          sublabel: null,
+          ariaLabel: `${day.date} ${day.weekday}요일 완료 ${day.completed}개`,
+        };
+      }
+      return {
+        key: day.date,
+        completed: day.completed,
+        highlight: day.isToday,
+        valueLabel: String(day.completed),
+        axisLabel: day.isToday ? "오늘" : day.weekday,
+        sublabel: day.date.slice(5).replace("-", "/"),
+        ariaLabel: `${day.date} ${day.weekday}요일 완료 ${day.completed}개`,
+      };
+    });
+  }, [isMonthly, isWeekly, last7Days, last30Days]);
 
   const total = React.useMemo(
-    () => days.reduce((sum, day) => sum + day.completed, 0),
-    [days],
+    () => bars.reduce((sum, bar) => sum + bar.completed, 0),
+    [bars],
   );
   const max = React.useMemo(
-    () => days.reduce((peak, day) => Math.max(peak, day.completed), 0),
-    [days],
+    () => bars.reduce((peak, bar) => Math.max(peak, bar.completed), 0),
+    [bars],
   );
-  const average = days.length > 0 ? total / days.length : 0;
+  const average = bars.length > 0 ? total / bars.length : 0;
 
   const handleExport = () => {
     try {
@@ -120,7 +194,9 @@ export default function WeeklyStatsCard() {
       >
         <Typography level="title-md">집중 기록</Typography>
         <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
-          최근 {range}일 합계 {total}개 · 하루 평균 {average.toFixed(1)}개
+          {isWeekly
+            ? `최근 4주 합계 ${total}개 · 주 평균 ${average.toFixed(1)}개`
+            : `최근 ${range}일 합계 ${total}개 · 하루 평균 ${average.toFixed(1)}개`}
         </Typography>
       </CollapseHeader>
 
@@ -137,14 +213,16 @@ export default function WeeklyStatsCard() {
             }}
           >
             <ToggleButtonGroup
-              value={String(range)}
+              value={range}
               onChange={(_event, value) => {
-                if (value === "7") setRange(7);
-                if (value === "30") setRange(30);
+                if (value === "7" || value === "30" || value === "weekly") {
+                  setRange(value);
+                }
               }}
               size="sm"
               spacing={0.75}
               aria-label="통계 기간 선택"
+              sx={{ flexWrap: "wrap", rowGap: 0.75 }}
             >
               <Button value="7" sx={{ minHeight: 36 }}>
                 최근 7일
@@ -152,9 +230,12 @@ export default function WeeklyStatsCard() {
               <Button value="30" sx={{ minHeight: 36 }}>
                 최근 30일
               </Button>
+              <Button value="weekly" sx={{ minHeight: 36 }}>
+                주별(4주)
+              </Button>
             </ToggleButtonGroup>
             <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
-              {isMonthly ? "최근 30일 기준" : "최근 7일 기준"}
+              {isWeekly ? "최근 4주 · 주별 기준" : `최근 ${range}일 기준`}
             </Typography>
           </Box>
 
@@ -162,24 +243,28 @@ export default function WeeklyStatsCard() {
             sx={{
               mt: 1.5,
               display: "grid",
-              gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
-              gap: isMonthly ? { xs: 0.125, sm: 0.375 } : { xs: 0.5, sm: 1 },
+              gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))`,
+              gap: isWeekly
+                ? { xs: 1, sm: 2 }
+                : isMonthly
+                  ? { xs: 0.125, sm: 0.375 }
+                  : { xs: 0.5, sm: 1 },
               alignItems: "end",
             }}
           >
-            {days.map((day) => {
+            {bars.map((bar) => {
               const heightPx =
-                max > 0 && day.completed > 0
+                max > 0 && bar.completed > 0
                   ? Math.max(
                       isMonthly ? 8 : 10,
-                      Math.round((day.completed / max) * 92),
+                      Math.round((bar.completed / max) * 92),
                     )
                   : 6;
               return (
                 <Box
-                  key={day.date}
+                  key={bar.key}
                   role="img"
-                  aria-label={`${day.date} ${day.weekday}요일 완료 ${day.completed}개`}
+                  aria-label={bar.ariaLabel}
                   sx={{
                     display: "flex",
                     flexDirection: "column",
@@ -192,27 +277,28 @@ export default function WeeklyStatsCard() {
                     level="body-xs"
                     sx={{
                       fontVariantNumeric: "tabular-nums",
-                      fontWeight: day.isToday ? 700 : 400,
+                      fontWeight: bar.highlight ? 700 : 400,
                       lineHeight: 1.2,
                       ...(isMonthly
                         ? {
                             fontSize: "0.6rem",
                             display: {
-                              xs: day.isToday ? "block" : "none",
+                              xs: bar.highlight ? "block" : "none",
                               sm: "block",
                             },
                           }
                         : {}),
+                      ...(isWeekly ? { fontSize: "0.78rem" } : {}),
                       color:
-                        day.completed > 0 ? "text.primary" : "text.tertiary",
+                        bar.completed > 0 ? "text.primary" : "text.tertiary",
                     }}
                   >
-                    {day.completed}
+                    {bar.valueLabel}
                   </Typography>
                   <Box
                     sx={{
                       width: "100%",
-                      maxWidth: 34,
+                      maxWidth: isWeekly ? 72 : 34,
                       height: 96,
                       display: "flex",
                       alignItems: "flex-end",
@@ -221,67 +307,58 @@ export default function WeeklyStatsCard() {
                   >
                     <Box
                       sx={{
-                        width: isMonthly ? "74%" : "68%",
+                        width: isWeekly ? "54%" : isMonthly ? "74%" : "68%",
                         height: heightPx,
                         borderRadius: isMonthly
                           ? "3px 3px 1px 1px"
                           : "6px 6px 2px 2px",
                         bgcolor:
-                          day.isToday && day.completed > 0
+                          bar.highlight && bar.completed > 0
                             ? "danger.500"
-                            : day.completed > 0
+                            : bar.completed > 0
                               ? "primary.400"
                               : "neutral.300",
-                        opacity: day.completed > 0 ? 1 : 0.55,
+                        opacity: bar.completed > 0 ? 1 : 0.55,
                         transition: "height 200ms ease",
                       }}
                     />
                   </Box>
-                  {isMonthly ? (
+                  <Typography
+                    level="body-xs"
+                    sx={{
+                      lineHeight: 1.2,
+                      whiteSpace: "nowrap",
+                      fontWeight: bar.highlight ? 700 : 400,
+                      color: bar.highlight ? "text.primary" : "text.tertiary",
+                      ...(isMonthly
+                        ? {
+                            fontSize: "0.58rem",
+                            display: {
+                              xs: bar.highlight ? "block" : "none",
+                              sm: "block",
+                            },
+                          }
+                        : {}),
+                      ...(isWeekly ? { fontSize: "0.72rem" } : {}),
+                    }}
+                  >
+                    {bar.axisLabel}
+                  </Typography>
+                  {bar.sublabel ? (
                     <Typography
                       level="body-xs"
                       sx={{
-                        fontSize: "0.6rem",
+                        display: { xs: "none", sm: "block" },
+                        fontSize: "0.62rem",
                         lineHeight: 1.2,
                         whiteSpace: "nowrap",
-                        fontWeight: day.isToday ? 700 : 400,
-                        color: day.isToday ? "text.primary" : "text.tertiary",
-                        display: {
-                          xs: day.isToday ? "block" : "none",
-                          sm: "block",
-                        },
+                        color: "text.tertiary",
+                        opacity: 0.8,
                       }}
                     >
-                      {day.isToday
-                        ? "오늘"
-                        : String(Number(day.date.slice(8, 10)))}
+                      {bar.sublabel}
                     </Typography>
-                  ) : (
-                    <>
-                      <Typography
-                        level="body-xs"
-                        sx={{
-                          fontWeight: day.isToday ? 700 : 400,
-                          color: day.isToday
-                            ? "text.primary"
-                            : "text.tertiary",
-                        }}
-                      >
-                        {day.isToday ? "오늘" : day.weekday}
-                      </Typography>
-                      <Typography
-                        level="body-xs"
-                        sx={{
-                          display: { xs: "none", sm: "block" },
-                          fontSize: "0.65rem",
-                          color: "text.tertiary",
-                          opacity: 0.8,
-                        }}
-                      >
-                        {day.date.slice(5).replace("-", "/")}
-                      </Typography>
-                    </>
-                  )}
+                  ) : null}
                 </Box>
               );
             })}

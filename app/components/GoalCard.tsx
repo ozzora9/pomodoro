@@ -340,16 +340,17 @@ export default function GoalCard() {
                       alignItems: "center",
                       justifyContent: "center",
                       flexShrink: 0,
-                      width: 28,
-                      minHeight: 28,
+                      width: 40,
+                      minWidth: 40,
+                      minHeight: 40,
                       color: "text.tertiary",
                       cursor: "grab",
-                      borderRadius: "6px",
+                      borderRadius: "10px",
                       "&:hover": { color: "text.secondary" },
                       "&:active": { cursor: "grabbing" },
                     }}
                   >
-                    <DragIndicatorIcon fontSize="small" />
+                    <DragIndicatorIcon sx={{ fontSize: 26 }} />
                   </Box>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     {isActive ? (
@@ -548,10 +549,36 @@ export default function GoalCard() {
           </Typography>
         </Box>
       ) : (
-        <Typography level="body-xs" sx={{ mt: 1, color: "text.tertiary" }}>
-          할 일은 최대 {MAX_GOAL_ITEMS}개까지 둘 수 있어요. 새로 적으려면 하나를
-          삭제해 주세요.
-        </Typography>
+        <Box sx={{ mt: 1.25 }}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+            <Input
+              value=""
+              placeholder={`최대 ${MAX_GOAL_ITEMS}개까지 등록할 수 있어요`}
+              size="lg"
+              disabled
+              aria-label={`새 할 일 입력 (최대 ${MAX_GOAL_ITEMS}개 도달로 비활성화)`}
+              sx={{ flex: 1 }}
+            />
+            <Button
+              size="lg"
+              variant="soft"
+              color="neutral"
+              disabled
+              startDecorator={<AddIcon />}
+              sx={{ minHeight: 48, minWidth: { sm: 110 } }}
+            >
+              할 일 추가
+            </Button>
+          </Stack>
+          <Typography
+            level="body-xs"
+            role="status"
+            sx={{ mt: 0.75, color: "text.tertiary" }}
+          >
+            최대 {MAX_GOAL_ITEMS}개까지 등록할 수 있어요. 완료한 할 일을 지우거나
+            숨겨 목록을 정리해 보세요.
+          </Typography>
+        </Box>
       )}
     </Card>
   );
