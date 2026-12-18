@@ -368,9 +368,6 @@ export default function TimerApp() {
               minHeight: 24,
             }}
           >
-            <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
-              오늘 완료 {completedToday}개
-            </Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Typography
                 level="body-sm"
@@ -422,10 +419,13 @@ export default function TimerApp() {
                 mb: 0.5,
               }}
             >
-              <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
+              <Typography
+                level="body-xs"
+                sx={{ color: "text.tertiary", fontWeight: 600 }}
+              >
                 {goalReached
-                  ? `세션 목표 ${dailyGoal}개 달성! 🎉`
-                  : `세션 목표 ${completedToday} / ${dailyGoal}개`}
+                  ? `오늘 완료 · 세션 목표 ${dailyGoal}개 달성! 🎉`
+                  : `오늘 완료 · 세션 목표 ${completedToday} / ${dailyGoal}개`}
               </Typography>
               <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
                 {longBreakDue ? "긴 휴식 차례예요" : `${goalPercent}%`}

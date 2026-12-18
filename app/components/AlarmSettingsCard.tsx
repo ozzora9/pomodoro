@@ -82,6 +82,25 @@ export default function AlarmSettingsCard() {
         title="종료 알림"
         open={!collapsed}
         onToggle={toggle}
+        action={
+          collapsed ? (
+            <Button
+              size="sm"
+              variant="soft"
+              color="neutral"
+              onClick={(event) => {
+                // 헤더 토글 버튼으로 이벤트가 번지지 않게 해 카드가 열리지 않는다.
+                event.stopPropagation();
+                preview();
+              }}
+              startDecorator={<PlayArrowIcon fontSize="small" />}
+              aria-label={`${selectedPreset.label} 미리듣기`}
+              sx={{ minHeight: 40, whiteSpace: "nowrap" }}
+            >
+              미리듣기
+            </Button>
+          ) : undefined
+        }
       >
         <Typography level="title-md">종료 알림</Typography>
         <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
