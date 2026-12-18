@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Alert from "@mui/joy/Alert";
 import Box from "@mui/joy/Box";
 import Button from "@mui/joy/Button";
 import Card from "@mui/joy/Card";
@@ -179,13 +180,15 @@ export default function WeeklyStatsCard() {
       </Box>
 
       {exportedFile ? (
-        <Typography
-          level="body-xs"
+        <Alert
+          size="sm"
+          color="success"
+          variant="soft"
           role="status"
-          sx={{ mt: 0.75, color: "success.600", fontWeight: 600 }}
+          sx={{ mt: 1, fontSize: "0.78rem" }}
         >
           {exportedFile} 파일을 내보냈어요. 다운로드 폴더를 확인해 주세요.
-        </Typography>
+        </Alert>
       ) : null}
     </Card>
   );
