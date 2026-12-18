@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { isSoundPreset, SoundPreset } from "../lib/alarm";
 
 export type ModeKey = "pomodoro" | "short" | "long";
 
@@ -13,6 +14,10 @@ export type Settings = {
   notifyOn: boolean;
   // 휴식이 끝난 뒤 다음 뽀모도로(집중) 세션을 자동으로 시작할지 여부
   autoStartNext: boolean;
+  // 종료 알림음 프리셋
+  soundPreset: SoundPreset;
+  // 하루 목표 뽀모도로 세션 수
+  dailyGoal: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,16 +26,25 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.7,
   notifyOn: true,
   autoStartNext: false,
+  soundPreset: "bell",
+  dailyGoal: 4,
 };
 
 export const MIN_MINUTES = 1;
 export const MAX_MINUTES = 180;
+export const MIN_DAILY_GOAL = 1;
+export const MAX_DAILY_GOAL = 20;
 
 const STORAGE_KEY = "pomodoro.settings.v1";
 
 export function clampMinutes(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_SETTINGS.durations.pomodoro;
   return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, Math.round(value)));
+}
+
+export function clampDailyGoal(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_SETTINGS.dailyGoal;
+  return Math.min(MAX_DAILY_GOAL, Math.max(MIN_DAILY_GOAL, Math.round(value)));
 }
 
 type SettingsContextValue = {
@@ -41,6 +55,8 @@ type SettingsContextValue = {
   setVolume: (volume: number) => void;
   setNotifyOn: (on: boolean) => void;
   setAutoStartNext: (on: boolean) => void;
+  setSoundPreset: (preset: SoundPreset) => void;
+  setDailyGoal: (goal: number) => void;
   resetSettings: () => void;
 };
 
@@ -71,6 +87,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
               : DEFAULT_SETTINGS.volume,
           notifyOn: parsed.notifyOn ?? DEFAULT_SETTINGS.notifyOn,
           autoStartNext: parsed.autoStartNext ?? DEFAULT_SETTINGS.autoStartNext,
+          soundPreset: isSoundPreset(parsed.soundPreset)
+            ? parsed.soundPreset
+            : DEFAULT_SETTINGS.soundPreset,
+          dailyGoal: clampDailyGoal(Number(parsed.dailyGoal)),
         });
       }
     } catch {
@@ -114,6 +134,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((prev) => ({ ...prev, autoStartNext }));
   }, []);
 
+  const setSoundPreset = React.useCallback((soundPreset: SoundPreset) => {
+    if (!isSoundPreset(soundPreset)) return;
+    setSettings((prev) => ({ ...prev, soundPreset }));
+  }, []);
+
+  const setDailyGoal = React.useCallback((dailyGoal: number) => {
+    setSettings((prev) => ({ ...prev, dailyGoal: clampDailyGoal(dailyGoal) }));
+  }, []);
+
   const resetSettings = React.useCallback(() => {
     setSettings(DEFAULT_SETTINGS);
   }, []);
@@ -127,6 +156,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setVolume,
       setNotifyOn,
       setAutoStartNext,
+      setSoundPreset,
+      setDailyGoal,
       resetSettings,
     }),
     [
@@ -137,6 +168,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setVolume,
       setNotifyOn,
       setAutoStartNext,
+      setSoundPreset,
+      setDailyGoal,
       resetSettings,
     ],
   );

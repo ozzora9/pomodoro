@@ -15,7 +15,13 @@ import Stack from "@mui/joy/Stack";
 import Switch from "@mui/joy/Switch";
 import Typography from "@mui/joy/Typography";
 import SettingsIcon from "@mui/icons-material/Settings";
-import { ModeKey, useSettings } from "../providers/SettingsProvider";
+import {
+  ModeKey,
+  MAX_DAILY_GOAL,
+  MIN_DAILY_GOAL,
+  useSettings,
+} from "../providers/SettingsProvider";
+import { focusTimerPrimaryButton } from "../lib/focus";
 
 const FIELDS: {
   key: ModeKey;
@@ -47,12 +53,14 @@ const FIELDS: {
   },
 ];
 
+const GOAL_PRESETS = [4, 6, 8];
+
 export default function SettingsModal({
   trigger = "icon",
 }: {
   trigger?: "icon" | "text";
 }) {
-  const { settings, setDuration, setAutoStartNext, resetSettings } =
+  const { settings, setDuration, setDailyGoal, setAutoStartNext, resetSettings } =
     useSettings();
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState<Record<ModeKey, string>>({
@@ -60,6 +68,7 @@ export default function SettingsModal({
     short: String(settings.durations.short),
     long: String(settings.durations.long),
   });
+  const [goalDraft, setGoalDraft] = React.useState(String(settings.dailyGoal));
 
   const openModal = () => {
     setDraft({
@@ -67,7 +76,15 @@ export default function SettingsModal({
       short: String(settings.durations.short),
       long: String(settings.durations.long),
     });
+    setGoalDraft(String(settings.dailyGoal));
     setOpen(true);
+  };
+
+  // 모달을 저장하거나 닫은 뒤에는 포커스를 타이머 시작 버튼으로 옮긴다.
+  // 트리거 버튼(시간 바꾸기 등)에 포커스가 남으면 Space가 설정창을 다시 열어 버린다.
+  const closeModal = () => {
+    setOpen(false);
+    focusTimerPrimaryButton();
   };
 
   const save = () => {
@@ -77,7 +94,11 @@ export default function SettingsModal({
         setDuration(key, value);
       }
     });
-    setOpen(false);
+    const goalValue = Number(goalDraft);
+    if (Number.isFinite(goalValue)) {
+      setDailyGoal(goalValue);
+    }
+    closeModal();
   };
 
   return (
@@ -106,12 +127,20 @@ export default function SettingsModal({
         </IconButton>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)}>
-        <ModalDialog sx={{ width: "100%", maxWidth: 400 }}>
+      <Modal open={open} onClose={closeModal}>
+        <ModalDialog
+          sx={{
+            width: "100%",
+            maxWidth: 400,
+            maxHeight: "90dvh",
+            overflowY: "auto",
+          }}
+        >
           <ModalClose />
           <Typography level="title-lg">설정</Typography>
           <Typography level="body-sm" sx={{ color: "text.secondary" }}>
-            타이머 길이를 바꾸면 바로 적용되고, 이 브라우저에 저장돼요. (1~180분)
+            타이머 길이와 하루 목표를 바꾸면 바로 적용되고, 이 브라우저에
+            저장돼요.
           </Typography>
 
           <Stack spacing={2} sx={{ mt: 1 }}>
@@ -162,6 +191,51 @@ export default function SettingsModal({
               </FormControl>
             ))}
 
+            <FormControl>
+              <FormLabel>하루 목표 세션 수</FormLabel>
+              <Stack
+                direction="row"
+                spacing={0.75}
+                flexWrap="wrap"
+                useFlexGap
+                sx={{ mb: 0.75 }}
+              >
+                {GOAL_PRESETS.map((count) => (
+                  <Button
+                    key={count}
+                    size="sm"
+                    variant={
+                      Number(goalDraft) === count ? "solid" : "outlined"
+                    }
+                    color={Number(goalDraft) === count ? "primary" : "neutral"}
+                    aria-label={`하루 목표 ${count}개로 설정`}
+                    onClick={() => setGoalDraft(String(count))}
+                    sx={{ minHeight: 34 }}
+                  >
+                    {count}개
+                  </Button>
+                ))}
+              </Stack>
+              <Input
+                type="number"
+                slotProps={{
+                  input: {
+                    min: MIN_DAILY_GOAL,
+                    max: MAX_DAILY_GOAL,
+                    inputMode: "numeric",
+                  },
+                }}
+                value={goalDraft}
+                onChange={(event) => setGoalDraft(event.target.value)}
+                endDecorator="개"
+                size="lg"
+                aria-label="하루 목표 세션 수"
+              />
+              <FormHelperText>
+                기본 4개 · 1~20개 · 타이머 상단에 진행률을 표시해요
+              </FormHelperText>
+            </FormControl>
+
             <Box
               sx={{
                 display: "flex",
@@ -194,8 +268,9 @@ export default function SettingsModal({
           </Stack>
 
           <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
-            설정과 기록은 이 브라우저에만 저장돼요. 브라우저 데이터·캐시를
-            지우면 목표·설정·기록이 사라집니다.
+            알림음 종류와 볼륨은 아래 ‘종료 알림’ 카드에서 바꿀 수 있어요. 설정과
+            기록은 이 브라우저에만 저장되고, 브라우저 데이터·캐시를 지우면
+            목표·설정·기록이 사라집니다.
           </Typography>
 
           <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
@@ -205,7 +280,7 @@ export default function SettingsModal({
             <Button
               onClick={() => {
                 resetSettings();
-                setOpen(false);
+                closeModal();
               }}
               size="lg"
               variant="outlined"
