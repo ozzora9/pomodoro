@@ -131,9 +131,13 @@ export default function TimerApp() {
     }
 
     // 휴식이 끝난 뒤 다음 뽀모도로를 자동으로 시작하는 설정(기본 꺼짐).
+    // onExpire 직후 react-timer-hook이 isRunning을 false로 되돌리므로,
+    // 다음 틱에서 모드 전환과 자동 시작을 함께 적용한다.
     if (mode !== "pomodoro" && settings.autoStartNext) {
-      setMode("pomodoro");
-      resetTo("pomodoro", true);
+      window.setTimeout(() => {
+        setMode("pomodoro");
+        resetTo("pomodoro", true);
+      }, 50);
     }
   };
 
