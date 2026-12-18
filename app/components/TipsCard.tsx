@@ -1,13 +1,18 @@
+"use client";
+
+import * as React from "react";
 import Box from "@mui/joy/Box";
 import Card from "@mui/joy/Card";
 import CardContent from "@mui/joy/CardContent";
 import Grid from "@mui/joy/Grid";
 import Typography from "@mui/joy/Typography";
+import { useCollapsed } from "../lib/collapse";
+import CollapseHeader from "./CollapseHeader";
 
 const TIPS = [
   {
-    title: "1. 목표와 모드 정하기",
-    body: "‘오늘의 목표’에 이번 세션에서 끝낼 일을 여러 개 적어 둘 수 있어요. 집중할 목표를 ‘이번 세션 목표’로 지정하고, 다 하면 초록색 ‘완료 체크’ 버튼을 누르세요. 시간은 타이머 아래 ‘시간 바꾸기’에서 50분처럼 바꿀 수 있고, 하루 목표 세션 수(기본 4개)도 설정에서 정해요.",
+    title: "1. 할 일과 모드 정하기",
+    body: "‘오늘 할 일’에 이번 세션에서 끝낼 일을 여러 개 적어 둘 수 있어요. 끌어서 순서를 바꾸거나 위·아래 버튼으로 옮기고, 다 한 일은 초록색 ‘완료 체크’ 버튼을 누르세요. ‘완료 숨기기’를 켜면 완료한 할 일이 목록에서 숨겨져요. 시간은 타이머 아래 ‘시간 바꾸기’에서 50분처럼 바꿀 수 있고, 세션 목표(기본 4개)도 설정에서 정해요.",
   },
   {
     title: "2. 시작 누르기",
@@ -19,37 +24,55 @@ const TIPS = [
   },
   {
     title: "4. 키보드로 조작하기",
-    body: "Space 시작·일시정지, R 초기화, 1·2·3 모드 전환. 목표를 입력하는 중에는 단축키가 동작하지 않습니다.",
+    body: "Space 시작·일시정지, R 초기화, 1·2·3 모드 전환. 할 일을 입력하는 중에는 단축키가 동작하지 않습니다.",
   },
   {
     title: "5. 소리 고르기와 기록 살펴보기",
-    body: "‘종료 알림’ 카드에서 맑은 벨·잔잔한 차임·부드러운 우드톤·기본 비프 중 알림음을 고르고 미리들어 보세요. ‘최근 7일 기록’에서 날짜별 완료 수를 보고, JSON 내보내기로 설정·기록·목표를 파일로 백업할 수 있어요.",
+    body: "‘종료 알림’ 카드에서 맑은 벨·잔잔한 차임·부드러운 우드톤·기본 비프 중 알림음을 고르고 미리들어 보세요. ‘집중 기록’ 카드에서 최근 7일·30일 통계를 보고, JSON 내보내기·가져오기로 설정·기록·할 일을 백업하거나 복원할 수 있어요. 통계·종료 알림·사용 팁 카드는 헤더를 눌러 접을 수 있고, 세션 목표를 채우면 축하 효과가 나타나요.",
   },
 ];
 
 export default function TipsCard() {
+  const { collapsed, toggle } = useCollapsed("tips");
   return (
     <Box sx={{ width: "100%", maxWidth: 960 }}>
-      <Grid container spacing={{ xs: 1.5, sm: 2 }}>
-        {TIPS.map((tip) => (
-          <Grid key={tip.title} xs={12} sm={6}>
-            <Card
-              variant="soft"
-              color="neutral"
-              sx={{ height: "100%", p: { xs: 2, sm: 2.5 } }}
-            >
-              <CardContent>
-                <Typography level="title-sm" sx={{ mb: 0.5 }}>
-                  {tip.title}
-                </Typography>
-                <Typography level="body-sm" sx={{ color: "text.secondary" }}>
-                  {tip.body}
-                </Typography>
-              </CardContent>
-            </Card>
+      <CollapseHeader
+        controlId="tips-panel"
+        title="사용 팁"
+        open={!collapsed}
+        onToggle={toggle}
+      >
+        <Typography level="title-md">사용 팁</Typography>
+        <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
+          {TIPS.length}가지 빠른 안내
+        </Typography>
+      </CollapseHeader>
+
+      {!collapsed ? (
+        <Box id="tips-panel" sx={{ mt: 1.5 }}>
+          <Grid container spacing={{ xs: 1.5, sm: 2 }}>
+            {TIPS.map((tip) => (
+              <Grid key={tip.title} xs={12} sm={6}>
+                <Card
+                  variant="soft"
+                  color="neutral"
+                  sx={{ height: "100%", p: { xs: 2, sm: 2.5 } }}
+                >
+                  <CardContent>
+                    <Typography level="title-sm" sx={{ mb: 0.5 }}>
+                      {tip.title}
+                    </Typography>
+                    <Typography level="body-sm" sx={{ color: "text.secondary" }}>
+                      {tip.body}
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
           </Grid>
-        ))}
-      </Grid>
+        </Box>
+      ) : null}
+
       <Typography
         level="body-xs"
         sx={{ mt: 2, textAlign: "center", color: "text.tertiary" }}

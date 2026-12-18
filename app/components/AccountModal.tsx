@@ -42,16 +42,16 @@ export default function AccountModal() {
 
           <Stack spacing={1} sx={{ mt: 1 }}>
             <Typography level="body-sm">
-              · 오늘의 목표, 타이머 설정, 완료 기록은 모두{" "}
+              · 오늘 할 일, 타이머 설정, 완료 기록은 모두{" "}
               <strong>이 브라우저에만</strong> 저장돼요.
             </Typography>
             <Typography level="body-sm">
               · 브라우저 데이터·캐시를 지우거나 시크릿 모드로 열면
-              목표·설정·기록이 사라집니다.
+              할 일·설정·기록이 사라집니다.
             </Typography>
             <Typography level="body-sm">
-              · 다른 기기로 옮기려면 ‘최근 7일 기록’ 카드의 JSON 내보내기로
-              백업하거나 화면을 보고 옮겨 적어야 합니다.
+              · 다른 기기로 옮기려면 ‘집중 기록’ 카드의 JSON 내보내기로
+              백업한 뒤, 다른 기기에서 JSON 가져오기로 복원하세요.
             </Typography>
             <Typography level="body-sm">
               · 계정·서버 동기화가 준비되면 이 자리에서 로그인할 수 있게 됩니다.
