@@ -31,7 +31,7 @@ const LEGACY_STATS_KEY = "pomodoro.stats.v1";
 export type BackupPayload = {
   app: "pomodoro";
   backupVersion: 1;
-  appVersion: "v2.0";
+  appVersion: "v2.1";
   exportedAt: string;
   settings: unknown;
   stats: unknown;
@@ -85,7 +85,7 @@ export function buildBackup(now: Date = new Date()): BackupPayload {
   return {
     app: "pomodoro",
     backupVersion: 1,
-    appVersion: "v2.0",
+    appVersion: "v2.1",
     exportedAt: now.toISOString(),
     settings,
     stats: statsV2 ?? legacyStats,
@@ -357,7 +357,7 @@ export function parseBackupFile(text: string): ParseBackupResult {
   if (raw.backupVersion !== 1) {
     return {
       ok: false,
-      error: "지원하지 않는 백업 버전이에요. v2.0에서 내보낸 파일을 사용해 주세요.",
+      error: "지원하지 않는 백업 버전이에요. v2.1에서 내보낸 파일을 사용해 주세요.",
     };
   }
 

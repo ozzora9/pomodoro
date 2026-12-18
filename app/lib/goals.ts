@@ -44,6 +44,25 @@ export function emptyGoalsState(today: string = todayKey()): GoalsState {
   return { date: today, activeId: null, items: [] };
 }
 
+// 집중 모드에 한 줄로 보여 줄 세션 할 일을 고른다.
+// 지정한 할 일이 아직 남았으면 그대로, 이미 완료됐으면 목록에서 그 다음 미완료 항목을,
+// 미완료 항목이 하나도 없으면 null을 돌려줘 표시를 숨긴다.
+export function pickFocusTask(state: GoalsState): GoalItem | null {
+  const activeIndex = state.items.findIndex(
+    (item) => item.id === state.activeId,
+  );
+  const active = activeIndex >= 0 ? state.items[activeIndex] : null;
+  if (active && !active.done) return active;
+  const ordered =
+    activeIndex >= 0
+      ? [
+          ...state.items.slice(activeIndex + 1),
+          ...state.items.slice(0, activeIndex),
+        ]
+      : state.items;
+  return ordered.find((item) => !item.done) ?? null;
+}
+
 // 브라우저에 저장된 목록을 읽을 때 쓰는 관대한 정리(잘못된 항목은 건너뛴다).
 export function sanitizeGoalItems(raw: unknown[]): GoalItem[] {
   const seen = new Set<string>();

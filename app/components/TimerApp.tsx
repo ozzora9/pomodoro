@@ -15,11 +15,16 @@ import { useColorScheme } from "@mui/joy/styles";
 import { useTimer } from "react-timer-hook";
 import { ModeKey, useSettings } from "../providers/SettingsProvider";
 import { useStats } from "../providers/StatsProvider";
-import { playAlarmTone, showTimerNotification, unlockAudio } from "../lib/alarm";
-import { RESTORE_EVENT } from "../lib/events";
+import {
+  playAlarmTone,
+  requestNotificationPermissionOnFirstStart,
+  showTimerNotification,
+  unlockAudio,
+} from "../lib/alarm";
+import { GOALS_EVENT, RESTORE_EVENT } from "../lib/events";
 import { TIMER_PRIMARY_BUTTON_ID } from "../lib/focus";
 import { useFocusMode } from "../lib/focus-mode";
-import { loadGoalsForToday } from "../lib/goals";
+import { loadGoalsForToday, pickFocusTask } from "../lib/goals";
 import SettingsModal from "./SettingsModal";
 
 const CYCLE_LENGTH = 4;
@@ -72,24 +77,25 @@ export default function TimerApp() {
   const { focusMode, setFocusMode } = useFocusMode();
   const [mode, setMode] = React.useState<ModeKey>("pomodoro");
 
-  // 집중 모드에서는 타이머 카드 안에 이번 세션 할 일을 한 줄만 보여 준다.
+  // 집중 모드에서는 타이머 카드 안에 미완료 세션 할 일을 한 줄만 보여 준다.
+  // 지정한 할 일이 이미 완료됐으면 다음 미완료 항목을, 모두 완료됐으면 숨긴다.
   const [sessionTask, setSessionTask] = React.useState<{
     text: string;
-    done: boolean;
   } | null>(null);
 
   React.useEffect(() => {
     const sync = () => {
       const state = loadGoalsForToday();
-      const active =
-        state.items.find((item) => item.id === state.activeId) ?? null;
-      setSessionTask(active ? { text: active.text, done: active.done } : null);
+      const next = pickFocusTask(state);
+      setSessionTask(next ? { text: next.text } : null);
     };
     sync();
     window.addEventListener(RESTORE_EVENT, sync);
+    window.addEventListener(GOALS_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener(RESTORE_EVENT, sync);
+      window.removeEventListener(GOALS_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
   }, [focusMode]);
@@ -242,6 +248,8 @@ export default function TimerApp() {
     }
     // 브라우저는 사용자 클릭 안에서만 소리를 허용하므로 시작할 때 오디오를 미리 열어 둔다.
     void unlockAudio();
+    // 첫 시작 클릭(사용자 제스처) 안에서 브라우저 알림 권한을 한 번만 자연스럽게 묻는다.
+    requestNotificationPermissionOnFirstStart();
     if (hasStarted && remainingSafe > 0) {
       resume();
       return;
@@ -416,47 +424,58 @@ export default function TimerApp() {
               justifyContent: "space-between",
               gap: 1,
               minHeight: 24,
+              flexWrap: "wrap",
             }}
           >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+            {focusMode ? (
               <Typography
-                level="body-sm"
+                level="body-xs"
+                role="status"
                 sx={{ color: "text.tertiary", fontWeight: 600 }}
-                aria-label={`세션 사이클 ${cyclePosition} / ${CYCLE_LENGTH}`}
               >
-                세션 {cyclePosition} / {CYCLE_LENGTH}
+                집중 모드 켜짐 · F 키 또는 상단 버튼으로 해제
               </Typography>
-              <Box
-                sx={{ display: "flex", alignItems: "center", gap: 0.75 }}
-                aria-hidden
-              >
-                {Array.from({ length: CYCLE_LENGTH }, (_, index) => {
-                  const filled = cycleFilledAll ? true : index < cycleCompleted;
-                  const isLongBreakSlot = index === CYCLE_LENGTH - 1;
-                  const isCurrent =
-                    mode === "pomodoro" && index === cycleCompleted;
-                  return (
-                    <Box
-                      key={index}
-                      sx={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: "50%",
-                        bgcolor: filled
-                          ? isLongBreakSlot
-                            ? "primary.500"
-                            : "danger.500"
-                          : "neutral.300",
-                        opacity: filled ? 1 : 0.55,
-                        outline: isCurrent ? "2px solid" : "none",
-                        outlineColor: isCurrent ? "primary.500" : "transparent",
-                        outlineOffset: 1.5,
-                      }}
-                    />
-                  );
-                })}
+            ) : (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                <Typography
+                  level="body-sm"
+                  sx={{ color: "text.tertiary", fontWeight: 600 }}
+                  aria-label={`세션 사이클 ${cyclePosition} / ${CYCLE_LENGTH}`}
+                >
+                  세션 {cyclePosition} / {CYCLE_LENGTH}
+                </Typography>
+                <Box
+                  sx={{ display: "flex", alignItems: "center", gap: 0.75 }}
+                  aria-hidden
+                >
+                  {Array.from({ length: CYCLE_LENGTH }, (_, index) => {
+                    const filled = cycleFilledAll ? true : index < cycleCompleted;
+                    const isLongBreakSlot = index === CYCLE_LENGTH - 1;
+                    const isCurrent =
+                      mode === "pomodoro" && index === cycleCompleted;
+                    return (
+                      <Box
+                        key={index}
+                        sx={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: "50%",
+                          bgcolor: filled
+                            ? isLongBreakSlot
+                              ? "primary.500"
+                              : "danger.500"
+                            : "neutral.300",
+                          opacity: filled ? 1 : 0.55,
+                          outline: isCurrent ? "2px solid" : "none",
+                          outlineColor: isCurrent ? "primary.500" : "transparent",
+                          outlineOffset: 1.5,
+                        }}
+                      />
+                    );
+                  })}
+                </Box>
               </Box>
-            </Box>
+            )}
             <Tooltip
               title={
                 focusMode
@@ -488,51 +507,53 @@ export default function TimerApp() {
             </Tooltip>
           </Box>
 
-          <Box>
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 1,
-                mb: 0.5,
-              }}
-            >
-              <Typography
-                level="body-xs"
-                sx={{ color: "text.tertiary", fontWeight: 600 }}
+          {!focusMode ? (
+            <Box>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
+                  mb: 0.5,
+                }}
               >
-                {goalReached
-                  ? `오늘 완료 · 세션 목표 ${dailyGoal}개 달성! 🎉`
-                  : `오늘 완료 · 세션 목표 ${completedToday} / ${dailyGoal}개`}
-              </Typography>
-              <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
-                {longBreakDue ? "긴 휴식 차례예요" : `${goalPercent}%`}
-              </Typography>
+                <Typography
+                  level="body-xs"
+                  sx={{ color: "text.tertiary", fontWeight: 600 }}
+                >
+                  {goalReached
+                    ? `오늘 완료 · 세션 목표 ${dailyGoal}개 달성! 🎉`
+                    : `오늘 완료 · 세션 목표 ${completedToday} / ${dailyGoal}개`}
+                </Typography>
+                <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
+                  {longBreakDue ? "긴 휴식 차례예요" : `${goalPercent}%`}
+                </Typography>
+              </Box>
+              <LinearProgress
+                determinate
+                value={goalPercent}
+                thickness={8}
+                aria-label={`세션 목표 진행률 ${goalPercent}%`}
+                sx={{
+                  borderRadius: 4,
+                  // 다크 모드에서도 트랙과 채움 막대가 또렷이 구분되도록 모드별 색상을 지정한다.
+                  bgcolor: isDark
+                    ? "rgba(255, 255, 255, 0.28)"
+                    : "rgba(15, 23, 42, 0.14)",
+                  "&::before": {
+                    bgcolor: goalReached
+                      ? isDark
+                        ? "#5fd68a"
+                        : "#1b7f46"
+                      : isDark
+                        ? "#74b3ff"
+                        : "#1a5fd0",
+                  },
+                }}
+              />
             </Box>
-            <LinearProgress
-              determinate
-              value={goalPercent}
-              thickness={8}
-              aria-label={`세션 목표 진행률 ${goalPercent}%`}
-              sx={{
-                borderRadius: 4,
-                // 다크 모드에서도 트랙과 채움 막대가 또렷이 구분되도록 모드별 색상을 지정한다.
-                bgcolor: isDark
-                  ? "rgba(255, 255, 255, 0.28)"
-                  : "rgba(15, 23, 42, 0.14)",
-                "&::before": {
-                  bgcolor: goalReached
-                    ? isDark
-                      ? "#5fd68a"
-                      : "#1b7f46"
-                    : isDark
-                      ? "#74b3ff"
-                      : "#1a5fd0",
-                },
-              }}
-            />
-          </Box>
+          ) : null}
 
           {focusMode && sessionTask ? (
             <Box
@@ -552,8 +573,7 @@ export default function TimerApp() {
                 level="body-sm"
                 title={sessionTask.text}
                 sx={{
-                  color: sessionTask.done ? "text.tertiary" : "text.secondary",
-                  textDecoration: sessionTask.done ? "line-through" : "none",
+                  color: "text.secondary",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -564,7 +584,7 @@ export default function TimerApp() {
             </Box>
           ) : null}
 
-          {celebrate ? (
+          {celebrate && !focusMode ? (
             <Box
               role="status"
               className="goal-celebrate-badge"
@@ -639,7 +659,7 @@ export default function TimerApp() {
             <Typography level="body-sm" sx={{ color: "text.tertiary" }}>
               {MODE_META[mode].label} · {minutes}분
             </Typography>
-            <SettingsModal trigger="text" />
+            {!focusMode ? <SettingsModal trigger="text" /> : null}
           </Box>
           <Typography
             level="h1"
@@ -689,15 +709,17 @@ export default function TimerApp() {
           >
             {primaryLabel}
           </Button>
-          <Button
-            onClick={() => resetTo(mode, false)}
-            size="lg"
-            variant="outlined"
-            color="neutral"
-            sx={{ minHeight: 52, fontSize: "1.05rem", flex: { sm: 0.5 } }}
-          >
-            초기화
-          </Button>
+          {!focusMode ? (
+            <Button
+              onClick={() => resetTo(mode, false)}
+              size="lg"
+              variant="outlined"
+              color="neutral"
+              sx={{ minHeight: 52, fontSize: "1.05rem", flex: { sm: 0.5 } }}
+            >
+              초기화
+            </Button>
+          ) : null}
         </Stack>
       </Stack>
     </Sheet>
