@@ -513,9 +513,9 @@ export default function TimerApp() {
             <LinearProgress
               determinate
               value={goalPercent}
+              thickness={8}
               aria-label={`세션 목표 진행률 ${goalPercent}%`}
               sx={{
-                height: 8,
                 borderRadius: 4,
                 // 다크 모드에서도 트랙과 채움 막대가 또렷이 구분되도록 모드별 색상을 지정한다.
                 bgcolor: isDark
@@ -666,7 +666,13 @@ export default function TimerApp() {
           determinate
           value={progress}
           color={MODE_META[mode].color}
-          sx={{ height: 8, borderRadius: 4 }}
+          thickness={8}
+          sx={{
+            borderRadius: 4,
+            bgcolor: isDark
+              ? "rgba(255, 255, 255, 0.28)"
+              : "rgba(15, 23, 42, 0.14)",
+          }}
         />
 
         <Stack
