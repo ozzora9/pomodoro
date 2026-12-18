@@ -303,7 +303,7 @@ export default function TimerApp() {
                         width: 8,
                         height: 8,
                         borderRadius: "50%",
-                        bg: filled
+                        bgcolor: filled
                           ? isLongBreakSlot
                             ? "primary.500"
                             : "danger.500"
