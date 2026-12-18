@@ -95,7 +95,14 @@ export default function AlarmSettingsCard() {
               }}
               startDecorator={<PlayArrowIcon fontSize="small" />}
               aria-label={`${selectedPreset.label} 미리듣기`}
-              sx={{ minHeight: 40, whiteSpace: "nowrap" }}
+              sx={{
+                minHeight: 44,
+                minWidth: 96,
+                px: 1.75,
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+              }}
             >
               미리듣기
             </Button>
@@ -158,6 +165,14 @@ export default function AlarmSettingsCard() {
               onClick={preview}
               startDecorator={<PlayArrowIcon fontSize="small" />}
               aria-label={`${selectedPreset.label} 미리듣기`}
+              sx={{
+                minHeight: 44,
+                minWidth: 96,
+                px: 1.75,
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+              }}
             >
               미리듣기
             </Button>

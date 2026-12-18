@@ -38,16 +38,40 @@ type ChartBar = {
 };
 
 const MAX_IMPORT_BYTES = 512 * 1024;
+const RANGE_STORAGE_KEY = "pomodoro.stats.range.v1";
 
 function formatMonthDay(dateKey: string): string {
   const [, month, day] = dateKey.split("-");
   return `${Number(month)}/${Number(day)}`;
 }
 
+function isRange(value: unknown): value is Range {
+  return value === "7" || value === "30" || value === "weekly";
+}
+
 export default function WeeklyStatsCard() {
-  const { last7Days, last30Days } = useStats();
+  const { last7Days, last30Days, last4Weeks } = useStats();
   const { collapsed, toggle } = useCollapsed("stats");
   const [range, setRange] = React.useState<Range>("7");
+
+  // 마지막으로 고른 통계 기간 탭을 이 브라우저에 저장하고, 다시 열 때 복원한다.
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(RANGE_STORAGE_KEY);
+      if (isRange(saved)) setRange(saved);
+    } catch {
+      // 저장소를 읽을 수 없으면 기본 탭(최근 7일)으로 시작한다.
+    }
+  }, []);
+
+  const selectRange = React.useCallback((next: Range) => {
+    setRange(next);
+    try {
+      window.localStorage.setItem(RANGE_STORAGE_KEY, next);
+    } catch {
+      // 저장할 수 없는 브라우저에서는 이번 화면에서만 유지된다.
+    }
+  }, []);
   const [exportedFile, setExportedFile] = React.useState<string | null>(null);
   const [restoreNotice, setRestoreNotice] = React.useState<Notice | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -57,29 +81,22 @@ export default function WeeklyStatsCard() {
 
   const bars = React.useMemo<ChartBar[]>(() => {
     if (isWeekly) {
-      // 최근 28일을 오래된 순으로 7일씩 4묶음으로 나눈다. 마지막 묶음이 이번 주다.
-      const recent = last30Days.slice(-28);
-      const weeks: ChartBar[] = [];
-      for (let week = 0; week < 4; week += 1) {
-        const chunk = recent.slice(week * 7, week * 7 + 7);
-        const first = chunk[0];
-        const last = chunk[chunk.length - 1];
-        if (!first || !last) break;
-        const completed = chunk.reduce((sum, day) => sum + day.completed, 0);
-        const isCurrent = week === 3;
-        const weekLabel = isCurrent ? "이번 주" : `${3 - week}주 전`;
-        const rangeLabel = `${formatMonthDay(first.date)}~${formatMonthDay(last.date)}`;
-        weeks.push({
-          key: `week-${week + 1}`,
-          completed,
+      // 월요일 시작 ~ 일요일 종료 달력 주 4주(3주 전 → 이번 주)로 묶는다.
+      // 이번 주는 월요일 ~ 오늘까지만 집계한다.
+      return last4Weeks.map((week, index) => {
+        const isCurrent = week.isCurrent;
+        const weekLabel = isCurrent ? "이번 주" : `${last4Weeks.length - 1 - index}주 전`;
+        const rangeLabel = `${formatMonthDay(week.start)}~${formatMonthDay(week.end)}`;
+        return {
+          key: `week-${week.key}`,
+          completed: week.completed,
           highlight: isCurrent,
-          valueLabel: String(completed),
+          valueLabel: String(week.completed),
           axisLabel: weekLabel,
           sublabel: rangeLabel,
-          ariaLabel: `${rangeLabel} ${weekLabel} 완료 ${completed}개`,
-        });
-      }
-      return weeks;
+          ariaLabel: `${rangeLabel} ${weekLabel} 완료 ${week.completed}개`,
+        };
+      });
     }
 
     const source = isMonthly ? last30Days : last7Days;
@@ -112,7 +129,7 @@ export default function WeeklyStatsCard() {
         ariaLabel: `${day.date} ${day.weekday}요일 완료 ${day.completed}개`,
       };
     });
-  }, [isMonthly, isWeekly, last7Days, last30Days]);
+  }, [isMonthly, isWeekly, last4Weeks, last7Days, last30Days]);
 
   const total = React.useMemo(
     () => bars.reduce((sum, bar) => sum + bar.completed, 0),
@@ -215,8 +232,8 @@ export default function WeeklyStatsCard() {
             <ToggleButtonGroup
               value={range}
               onChange={(_event, value) => {
-                if (value === "7" || value === "30" || value === "weekly") {
-                  setRange(value);
+                if (isRange(value)) {
+                  selectRange(value);
                 }
               }}
               size="sm"
@@ -235,7 +252,7 @@ export default function WeeklyStatsCard() {
               </Button>
             </ToggleButtonGroup>
             <Typography level="body-xs" sx={{ color: "text.tertiary" }}>
-              {isWeekly ? "최근 4주 · 주별 기준" : `최근 ${range}일 기준`}
+              {isWeekly ? "월~일 달력 주 기준" : `최근 ${range}일 기준`}
             </Typography>
           </Box>
 

@@ -12,6 +12,17 @@ export type DayStat = {
   isToday: boolean;
 };
 
+export type WeekStat = {
+  /** 주 시작일(월요일) 키 */
+  key: string;
+  /** 월요일 날짜 키 */
+  start: string;
+  /** 일요일 날짜 키 (이번 주는 오늘) */
+  end: string;
+  completed: number;
+  isCurrent: boolean;
+};
+
 const STORAGE_KEY = "pomodoro.stats.v2";
 const LEGACY_STORAGE_KEY = "pomodoro.stats.v1";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -93,10 +104,61 @@ function buildLastDays(
   return days;
 }
 
+// 월요일 시작 ~ 일요일 종료 달력 주 기준으로 최근 count주(오래된 주 → 이번 주)를 집계한다.
+// 이번 주는 월요일부터 오늘까지만 더하고, 기간도 월요일~오늘로 둔다.
+function buildCalendarWeeks(
+  history: StatsHistory,
+  today: string,
+  count: number,
+): WeekStat[] {
+  const base = parseDateKey(today) ?? new Date();
+  const daysFromMonday = (base.getDay() + 6) % 7;
+  const thisMonday = new Date(
+    base.getFullYear(),
+    base.getMonth(),
+    base.getDate() - daysFromMonday,
+  );
+  const weeks: WeekStat[] = [];
+  for (let back = count - 1; back >= 0; back -= 1) {
+    const startDate = new Date(
+      thisMonday.getFullYear(),
+      thisMonday.getMonth(),
+      thisMonday.getDate() - back * 7,
+    );
+    const isCurrent = back === 0;
+    const endDate = isCurrent
+      ? base
+      : new Date(
+          startDate.getFullYear(),
+          startDate.getMonth(),
+          startDate.getDate() + 6,
+        );
+    let completed = 0;
+    for (let offset = 0; offset < 7; offset += 1) {
+      const day = new Date(
+        startDate.getFullYear(),
+        startDate.getMonth(),
+        startDate.getDate() + offset,
+      );
+      if (day.getTime() > endDate.getTime()) break;
+      completed += history[dateKey(day)] ?? 0;
+    }
+    weeks.push({
+      key: dateKey(startDate),
+      start: dateKey(startDate),
+      end: dateKey(endDate),
+      completed,
+      isCurrent,
+    });
+  }
+  return weeks;
+}
+
 type StatsContextValue = {
   history: StatsHistory;
   last7Days: DayStat[];
   last30Days: DayStat[];
+  last4Weeks: WeekStat[];
   ready: boolean;
   completedToday: number;
   increment: () => void;
@@ -157,11 +219,17 @@ export function StatsProvider({ children }: { children: React.ReactNode }) {
     [history, ready, today],
   );
 
+  const last4Weeks = React.useMemo(
+    () => (ready && today ? buildCalendarWeeks(history, today, 4) : []),
+    [history, ready, today],
+  );
+
   const value = React.useMemo<StatsContextValue>(
     () => ({
       history,
       last7Days,
       last30Days,
+      last4Weeks,
       ready,
       completedToday,
       increment,
@@ -171,6 +239,7 @@ export function StatsProvider({ children }: { children: React.ReactNode }) {
       history,
       last7Days,
       last30Days,
+      last4Weeks,
       ready,
       completedToday,
       increment,
